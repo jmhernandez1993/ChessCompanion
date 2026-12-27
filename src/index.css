@@ -1,0 +1,157 @@
+@font-face { font-family: Schibsted; src: url(./fonts/schibsted-grotesk-latin-wght-normal.woff2) format('woff2'); font-weight: 400 900; font-display: swap }
+@font-face { font-family: Newsreader; src: url(./fonts/newsreader-latin-wght-normal.woff2) format('woff2'); font-weight: 200 800; font-display: swap }
+@font-face { font-family: Newsreader; src: url(./fonts/newsreader-latin-wght-italic.woff2) format('woff2'); font-weight: 200 800; font-style: italic; font-display: swap }
+
+/* Two inks, like a printed chess book: wine and marigold. The app speaks in Schibsted, Capablanca in Newsreader. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fff, #1c0b13); --ink: light-dark(#2b0f1a, #f7e8ea); --soft: light-dark(#7a5562, #c39aa6);
+  --field: light-dark(#6e1f3a, #5b1830); --tint: light-dark(#f8e9ea, #321521); --line: light-dark(#e6cdd1, #4d2636);
+  --link: light-dark(#8a2647, #f3a9bb); --gold: #f5b62f; --good: light-dark(#1c7355, #6fd0ac); --bad: light-dark(#b3311d, #ff9a83);
+  --light: #f7e9e6; --dark: #cf98a3; --hatch: #a65b70;
+  --nav: calc(58px + env(safe-area-inset-bottom));
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+html, body { height: 100% }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 Schibsted, system-ui, sans-serif; overflow: hidden; -webkit-text-size-adjust: 100% }
+#root { height: 100vh; height: 100dvh; display: flex; flex-direction: column }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0 }
+ul, ol { list-style: none }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px }
+a { color: var(--link) }
+small { color: var(--soft); font-size: 14px }
+
+main { flex: 1; overflow-y: auto; min-height: 0 }
+main.full { overflow: hidden }
+main.wait { display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center }
+nav { display: flex; background: var(--paper); border-top: 1px solid var(--line); height: var(--nav); padding-bottom: env(safe-area-inset-bottom) }
+nav button { flex: 1; display: grid; justify-items: center; align-content: center; font-size: 13px; font-weight: 600; color: var(--soft) }
+nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+nav button[aria-current] { color: var(--link) }
+nav button[aria-current] svg { fill: var(--gold); stroke: var(--link) }
+
+.page { max-width: 620px; margin: 0 auto; padding-bottom: 28px }
+.top { background: var(--field); color: #fff; padding: calc(18px + env(safe-area-inset-top)) 18px 20px }
+.top h1 { font-size: 30px; line-height: 1.08; font-weight: 750; letter-spacing: -.02em }
+.top p { margin-top: 5px; color: #f6d9df }
+.top.slim { padding-block: calc(12px + env(safe-area-inset-top)) 13px }
+.top.slim h1 { font-size: 22px }
+.dots { display: flex; gap: 8px; margin-top: 14px }
+.dots li { width: 38px; height: 8px; background: #ffffff40 }
+.dots .ok { background: var(--gold) }
+.dots .no { background: #fff }
+.dots .now { background: #ffffff40; box-shadow: inset 0 -3px #fff }
+
+.btn { min-height: 46px; padding: 9px 20px; background: var(--gold); color: #2b0f1a; font-weight: 700; border-radius: 4px; text-align: center }
+.btn.quiet { background: var(--tint); color: var(--ink) }
+.btn:active { transform: translateY(1px) }
+.btn:disabled { opacity: .45; cursor: default }
+.row { display: flex; flex-wrap: wrap; gap: 10px }
+.pad { padding: 14px 18px 0 }
+.wrap { padding: 20px 18px 6px; display: grid; gap: 20px; justify-items: start }
+.big { font-size: 22px; font-weight: 650; line-height: 1.25 }
+.go { display: grid; width: calc(100% - 36px); margin: 24px 18px 0; padding: 14px 16px 15px; background: var(--tint); text-align: start; border-radius: 4px }
+.go span { color: var(--soft); font-size: 14px }
+.go b { font: 600 20px/1.25 Newsreader, Georgia, serif }
+
+/* the board: dark squares are hatched, as in the 1921 diagrams */
+.stage { position: relative; background: var(--field); display: grid; justify-items: center }
+.board { position: relative; width: min(100vw, 620px, 58vh); width: min(100vw, 620px, 58dvh); aspect-ratio: 1; user-select: none; -webkit-user-select: none; touch-action: pan-y; overflow: hidden; container-type: inline-size }
+.board.live { touch-action: none }
+.squares { position: absolute; inset: 0; background: conic-gradient(var(--light) 25%, transparent 0 50%, var(--light) 0 75%, transparent 0) 0 0 / 25% 25%, repeating-linear-gradient(135deg, var(--hatch) 0 1px, var(--dark) 1px 4.500px) }
+.board > i, .man { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; pointer-events: none }
+.man { transition: transform .19s ease-out; z-index: 2 }
+.man.held { transition: none; z-index: 5 }
+.last { background: #f5b62f8c }
+.mark { box-shadow: inset 0 0 0 4px #1c7355; z-index: 1 }
+.bad { background: #b3311d99 }
+.pick { background: #f5b62f }
+.cursor { box-shadow: inset 0 0 0 4px #2b0f1a; z-index: 3 }
+.dot::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: #6e1f3acc }
+.take { box-shadow: inset 0 0 0 4px #6e1f3acc; border-radius: 50%; z-index: 3 }
+.co b, .co em { position: absolute; font: 700 clamp(10px, 2.700cqw, 13px)/1 Schibsted, sans-serif; color: #6e1f3a; pointer-events: none; z-index: 1 }
+.co b { bottom: 2px; width: 12.5%; text-align: end; padding-inline-end: 3px }
+.co em { inset-inline-start: 2px; margin-top: 2px }
+.promo { position: absolute; inset: 0; z-index: 9; background: #2b0f1ad9; color: #fff; display: grid; grid-template-columns: repeat(4, 18%); place-content: center; gap: 10px }
+.promo p { grid-column: 1 / -1; text-align: center; font-weight: 700 }
+.promo button { background: var(--light); border-radius: 4px }
+.board.mini { width: min(230px, 62vw); margin: 4px 0; touch-action: auto }
+
+.tell { padding: 16px 18px 0; display: grid; gap: 4px; justify-items: start }
+.tell h2 { font-size: 21px; line-height: 1.2 }
+.tell > .btn { margin-top: 10px }
+.head { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 4px }
+.good { color: var(--good) }
+p.bad { color: var(--bad); background: none }
+
+details { border-bottom: 1px solid var(--line) }
+details:first-of-type { margin-top: 24px; border-top: 1px solid var(--line) }
+summary { display: grid; grid-template-columns: 1fr auto; padding: 14px 18px; cursor: pointer; list-style: none }
+summary::-webkit-details-marker { display: none }
+summary span { color: var(--soft); font-size: 14px }
+summary b { grid-column: 1; font-size: 18px; line-height: 1.25 }
+summary small { grid-area: 1 / 2 / 3; align-self: center; font-variant-numeric: tabular-nums }
+.sec { padding: 4px 0 12px }
+.sec h3 { font-size: 14px; font-weight: 600; color: var(--soft); padding: 8px 18px 2px }
+.sec button { display: grid; grid-template-columns: 18px 1fr auto; gap: 12px; align-items: center; width: 100%; min-height: 46px; padding: 8px 18px; text-align: start }
+.sec button span { font: 500 18.500px/1.25 Newsreader, Georgia, serif }
+.sec i { width: 14px; height: 14px; border: 2px solid var(--line) }
+.sec i.part { background: linear-gradient(135deg, var(--gold) 50%, transparent 0) }
+.sec i.done { background: var(--gold); border-color: var(--gold) }
+.about { padding: 24px 18px 0; color: var(--soft); font-size: 14px; display: grid; gap: 8px }
+.about h3 { font-size: 15px; color: var(--ink) }
+
+.lesson { height: 100%; display: flex; flex-direction: column }
+.bar { display: grid; grid-template-columns: 44px 1fr; align-items: center; background: var(--field); color: #fff; padding: calc(7px + env(safe-area-inset-top)) 14px 8px 4px; position: relative }
+.back { width: 44px; height: 44px; display: grid; place-content: center }
+.back svg { width: 24px; fill: none; stroke: #fff; stroke-width: 2.200; stroke-linecap: round; stroke-linejoin: round }
+.bar h1 { font-size: 18px; line-height: 1.2; font-weight: 700 }
+.bar p { font-size: 13px; color: #f6d9df }
+.bar progress { position: absolute; inset: auto 0 0; width: 100%; height: 3px; appearance: none; border: 0; background: #ffffff30; z-index: 1 }
+progress::-webkit-progress-bar { background: #ffffff30 }
+progress::-webkit-progress-value { background: var(--gold); transition: width .3s }
+progress::-moz-progress-bar { background: var(--gold) }
+.lesson .board:not(.mini) { width: min(100vw, 620px, 47vh); width: min(100vw, 620px, 47dvh) }
+.read { flex: 1; overflow-y: auto; padding: 16px 18px 26px; font: 18.500px/1.56 Newsreader, Georgia, serif; overscroll-behavior: contain }
+.read > * { max-width: 640px; margin-inline: auto }
+.read p + p { margin-top: 11px }
+.read p.moves + p.moves { margin-top: 2px }
+.mv { font: 700 16px/1.3 Schibsted, sans-serif; padding: 2px 4px; margin: 0 -1px; border-radius: 3px; white-space: nowrap }
+.mv i { font-style: normal; font-weight: 500; color: var(--soft); margin-inline-end: 3px }
+.mv.side { font-weight: 550; color: var(--link) }
+.mv.on { background: var(--gold); color: #2b0f1a }
+.mv.on i { color: inherit }
+.moves .mv { margin-inline-end: 8px }
+.sq { font: 600 16px/1.3 Schibsted, sans-serif; border-bottom: 2px dotted var(--soft) }
+.gap { display: inline-block; font: 600 14px/1.3 Schibsted, sans-serif; color: var(--soft); border-bottom: 2px solid var(--gold); padding: 2px 6px; margin-inline-start: 4px }
+.fig { padding: 8px 0 }
+.end { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); font: 16px/1.5 Schibsted, sans-serif; display: grid; gap: 10px }
+.end h2 { font-size: 20px }
+.act { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); min-height: 68px }
+.act p { line-height: 1.3; font-size: 15px; font-weight: 550 }
+.act .btn { flex: none; max-width: 100% }
+.act > .btn:only-child { flex: 1 }
+
+fieldset { border: 0; padding: 0; margin: 0; width: 100% }
+legend { font-weight: 700; padding: 0 0 8px }
+fieldset p { color: var(--soft); margin-top: 8px }
+.seg { display: flex; gap: 6px }
+.seg button { flex: 1; min-height: 46px; background: var(--tint); font-weight: 650; border-radius: 4px }
+.seg [aria-pressed=true] { background: var(--field); color: #fff }
+.check { display: flex; gap: 12px; align-items: center; min-height: 44px }
+.check input { width: 22px; height: 22px; accent-color: #6e1f3a; flex: none }
+.score { padding: 12px 18px; white-space: nowrap; overflow-x: auto; font-weight: 600; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--line) }
+.score i { font-style: normal; color: var(--soft); font-weight: 500; margin-inline: 6px 3px }
+.warn { padding: 16px 18px; display: grid; gap: 12px; font-size: 17px }
+
+@media (min-width: 900px) and (min-height: 560px) {
+  .lesson { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) minmax(0, 1fr) }
+  .bar { grid-column: 1 / -1 }
+  .lesson .stage { grid-row: 2 / 4; align-content: center }
+  .lesson .board:not(.mini) { width: min(46vw, 78dvh) }
+  .read { grid-column: 2 } .act { grid-column: 2 }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }

@@ -1,0 +1,158 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Chess } from 'chess.js'
+import type { Lesson as L, Para, Run, Side } from '../types'
+import { get, set, useStore } from '../store'
+import { Board } from './Board'
+
+interface Pos { fen: string; last: string | null }
+
+/** Where each main-line move sits in the text. */
+function locate(l: L) {
+  const at: Record<number, [number, number]> = {}
+  l.body.forEach((p, i) => p.r?.forEach((r, j) => { if (typeof r !== 'string' && 'm' in r) at[r.m] = [i, j] }))
+  return at
+}
+const words = (r: Run) => (typeof r === 'string' ? r : 'v' in r ? r.v : 'q' in r ? r.q : '')
+
+export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
+  const saved = useStore().lessons[lesson.id]
+  const plies = lesson.line.length
+  const [step, setStep] = useState(() => (saved?.done ? 0 : Math.min(saved?.step ?? 0, plies)))
+  const [peek, setPeek] = useState<{ fen: string; last: string | null; name: string } | null>(null)
+  const [say, setSay] = useState<{ text: string; tone: 'bad' | 'good' | ''; at: number } | null>(null)
+  const [misses, setMisses] = useState(0)
+  const [marks, setMarks] = useState<string[]>([])
+  const [bad, setBad] = useState<string | null>(null)
+  const here = useRef<HTMLSpanElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+
+  const at = useMemo(() => locate(lesson), [lesson])
+  const pos = useMemo<Pos[]>(() => {
+    const out: Pos[] = [{ fen: lesson.start, last: null }]
+    if (!plies) return out
+    const g = new Chess(lesson.start)
+    for (const san of lesson.line) { const m = g.move(san); out.push({ fen: g.fen(), last: m.from + m.to }) }
+    return out
+  }, [lesson, plies])
+
+  const done = step >= plies
+  const turn = pos[step].fen.split(' ')[1] as Side
+  const mine = !done && turn === lesson.hero
+  const stop = done ? null : at[step + 1]
+
+  // How much text stands between the last move and the next one: a long note waits for "Continue".
+  const between = useMemo(() => {
+    if (done) return 0
+    const a = step ? at[step] : [-1, 0], b = at[step + 1]
+    if (!a || !b) return 0
+    let n = 0
+    for (let i = Math.max(a[0], 0); i <= b[0]; i++) {
+      const rs = lesson.body[i].r ?? ['x'.repeat(200)]
+      rs.forEach((r, j) => { if ((i > a[0] || j > a[1]) && (i < b[0] || j < b[1])) n += words(r).trim().length })
+    }
+    return n
+  }, [step, done, at, lesson])
+  const silent = !done && !at[step + 1]
+  const auto = !done && !mine && step > 0 && between < 60
+
+  const go = (to: number) => {
+    setStep(to); setPeek(null); setMisses(0); setMarks([]); setBad(null)
+    set((s) => ({ last: lesson.id, lessons: { ...s.lessons, [lesson.id]: { step: to, done: s.lessons[lesson.id]?.done || to >= plies } } }))
+  }
+  useEffect(() => { set({ last: lesson.id }) }, [lesson.id])
+  useEffect(() => {
+    if (!auto && !silent) return
+    const t = setTimeout(() => go(step + 1), 650)
+    return () => clearTimeout(t)
+  })
+  useEffect(() => {
+    const el = here.current, sc = scroller.current
+    if (!el || !sc || step === 0) return
+    const y = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop
+    sc.scrollTo({ top: y - sc.clientHeight * 0.55, behavior: 'smooth' })
+  }, [step])
+
+  const onMove = (m: { from: string; to: string; promotion?: string }) => {
+    const g = new Chess(pos[step].fen), r = g.move(m)
+    if (r.san === lesson.line[step]) { setSay({ text: `${r.san}. That's the book's move.`, tone: 'good', at: step + 1 }); go(step + 1); return }
+    const fen4 = r.after.split(' ').slice(0, 2).join(' ')
+    const known = lesson.body.some((p) => p.r?.some((x) => typeof x !== 'string' && 'v' in x && x.f.split(' ').slice(0, 2).join(' ') === fen4))
+    const n = misses + 1
+    setMisses(n); setBad(m.to); setTimeout(() => setBad(null), 700)
+    if (n >= 2) setMarks([pos[step + 1].last!.slice(0, 2)])
+    setSay({ at: step, tone: 'bad', text: g.isCheckmate() ? `${r.san} is mate too. The book gets there another way.` : known ? `${r.san} comes up in the text as a side line. Look for the main move.` : n >= 2 ? `Not ${r.san}. The piece to move is marked.` : `${r.san} is legal, but Capablanca plays something else.` })
+  }
+
+  const view = peek ?? pos[step]
+  let em = false
+  const text = (s: string, key: string) => s.split('_').map((x, i) => { if (i) em = !em; return x && (em ? <em key={key + i}>{x}</em> : <span key={key + i}>{x}</span>) })
+  const para = (p: Para, i: number) => {
+    if (p.fig) return <div key={i} className="fig"><Board fen={`${p.fig} w - - 0 1`} mini /></div>
+    em = false
+    const cut = stop && i === stop[0] ? stop[1] : Infinity
+    return (
+      <p key={i} className={p.t ? 'moves' : undefined}>
+        {p.r!.slice(0, cut).map((r, j) => {
+          const k = `${i}-${j}-`
+          if (typeof r === 'string') return text(r, k)
+          if ('q' in r) return <button key={k} className="sq" onClick={() => setMarks((m) => (m[0] === r.q ? [] : [r.q]))}>{r.q}</button>
+          if ('m' in r) {
+            const on = r.m === step && !peek
+            return <button key={k} className={`mv${on ? ' on' : ''}`} onClick={() => setPeek(r.m === step ? null : { ...pos[r.m], name: 'Earlier position' })}>{r.n && <i>{r.n}</i>}{lesson.line[r.m - 1]}{r.k}</button>
+          }
+          return <button key={k} className={`mv side${peek?.fen === r.f + ' 0 1' ? ' on' : ''}`} onClick={() => setPeek({ fen: r.f + ' 0 1', last: r.a, name: 'Side line' })}>{r.n && <i>{r.n}</i>}{r.v}{r.k}</button>
+        })}
+        {cut !== Infinity && <span ref={here} className="gap">{mine ? 'your move' : '…'}</span>}
+      </p>
+    )
+  }
+  const shown = stop ? lesson.body.slice(0, stop[0] + 1) : lesson.body
+  const who = turn === 'w' ? 'White' : 'Black'
+
+  return (
+    <section className="lesson">
+      <header className="bar">
+        <button className="back" aria-label="Back to the book" onClick={() => set({ lesson: null, tab: 'book' })}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <div><h1>{lesson.title}</h1><p>{lesson.ex ? `Example ${lesson.ex}${lesson.part ? `, part ${lesson.part}` : ''}` : `Section ${lesson.sec}`}</p></div>
+        {plies > 0 && <progress max={plies} value={step} aria-label="Lesson progress" />}
+      </header>
+      {lesson.board && (
+        <div className="stage">
+          <Board fen={view.fen} last={view.last} side={lesson.hero} can={mine && !peek ? lesson.hero : null} marks={marks} bad={bad} onMove={onMove} />
+        </div>
+      )}
+      <div className="read" ref={scroller}>
+        {shown.map(para)}
+        {done && (
+          <div className="end">
+            <h2>{plies ? 'Lesson finished' : 'End of this section'}</h2>
+            {plies > 0 && <p>Go through it again, or try to win the starting position yourself.</p>}
+            <div className="row">
+              {plies > 0 && <button className="btn quiet" onClick={() => { setSay(null); go(0); scroller.current?.scrollTo({ top: 0 }) }}>Repeat it</button>}
+              {lesson.kings && <button className="btn quiet" onClick={() => set((s) => ({ lesson: null, tab: 'play', game: { start: lesson.start, moves: [], level: s.level, me: lesson.hero, from: lesson.title } }))}>Play this position</button>}
+            </div>
+          </div>
+        )}
+      </div>
+      <footer className="act">
+        {peek ? (
+          <><p>{peek.name}. The lesson is waiting where you left it.</p><button className="btn" onClick={() => setPeek(null)}>Go back</button></>
+        ) : done ? (
+          <button className="btn" onClick={() => { go(plies); set({ lesson: next?.id ?? null, tab: 'book' }) }}>{next ? `Next: ${next.title}` : 'Back to the book'}</button>
+        ) : mine ? (
+          <>
+            <p className={say?.at === step ? say.tone : undefined} aria-live="polite">{say && say.at === step ? say.text : step ? `${who === 'White' ? 'Black' : 'White'} played ${lesson.line[step - 1]}. What does the book play now?` : `${who} to move. Find the book's move.`}</p>
+            <button className="btn quiet" onClick={() => { setSay({ text: `The book plays ${lesson.line[step]}.`, tone: '', at: step + 1 }); go(step + 1) }}>Show move</button>
+          </>
+        ) : (
+          <>
+            <p className={say?.tone} aria-live="polite">{say?.text ?? `${who} replies next.`}</p>
+            <button className="btn" onClick={() => { setSay(null); go(step + 1) }} disabled={auto}>Continue</button>
+          </>
+        )}
+      </footer>
+    </section>
+  )
+}
+export const startLesson = (id: string) => set({ lesson: id, tab: 'book', last: id })
+export const lessonStep = (id: string) => get().lessons[id]

@@ -1,0 +1,27 @@
+# Chess Companion
+
+A phone-first chess trainer:
+
+- **Book**: Capablanca's *Chess Fundamentals* (1921) as 71 interactive lessons. You find the book's moves on the board, and every side line in the text can be tapped to see it.
+- **Puzzles**: five a day near your level, three of them leaning on planning and endings, plus unlimited practice.
+- **Play**: a computer opponent with six levels, hints, take-back and a warning before you lose material. Any lesson's starting position can be played out.
+
+It works offline once installed. Progress is saved on the device only.
+
+## Run it
+
+```sh
+npm install
+npm run dev
+```
+
+## Put it on a phone
+
+Push to `main` on GitHub with Pages set to "GitHub Actions" (Settings, Pages). Open the site on the phone, then Share, Add to Home Screen.
+
+## Credits
+
+- Text: José Raúl Capablanca, *Chess Fundamentals*, 1921, public domain. Notation converted, a few misprints corrected.
+- Puzzles: [Lichess open database](https://database.lichess.org/#puzzles), CC0.
+- Pieces: Cburnett and Rfc1394, Wikimedia Commons, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), via cm-chessboard.
+- Fonts: Newsreader and Schibsted Grotesk, OFL 1.1.

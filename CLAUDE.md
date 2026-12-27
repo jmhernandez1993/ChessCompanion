@@ -1,0 +1,33 @@
+# ChessCompanion
+
+Phone-first chess trainer for one player rated about 800-1000 whose weak spot is strategy. Same setup as the owner's `pokemon-binder`: React 19, Vite, TypeScript, installable PWA, GitHub Pages.
+
+## Commands
+
+- `npm run dev`: run locally
+- `npm test`: replays every lesson and puzzle, checks the engine (run after touching data or `src/engine`)
+- `npm run build`: the installable app, in `dist/`
+- `npm run build:preview`: one page plus `data/`, in `dist-preview/`, for the private preview in chat
+- `npm run book`: rebuilds the lessons from the book text
+
+## Trying changes from the phone
+
+The owner tests in chat on a phone. After a change: `npm run build:preview`, then update the existing artifact "Chess Companion" with `dist-preview/index.html` and any changed `data/*.json`. Keep the same artifact so progress saved in the browser survives. Never rename the `chess-companion` storage key or lesson ids.
+
+## Layout
+
+- `src/components/`: `Board` (tap, drag, keyboard), `Lesson`, `Book`, `Today` (daily puzzles), `Play`
+- `src/engine/`: own engine (alpha-beta, runs in a worker); levels are in `client.ts`
+- `src/store.ts`: everything saved on the device
+- `src/themes.ts`: what each puzzle idea teaches, strategic ones first
+- `public/data/`: generated, do not edit by hand
+
+## The book
+
+Text: Capablanca's *Chess Fundamentals* (1921, public domain), in `scripts/source/`. `scripts/convert-book.mjs` rewrites the old descriptive notation as algebraic and replays every move. When something reads wrong, fix it in `scripts/lib/book-fixes.mjs`, not in the JSON; `npm run book -- --report --only=43` shows how one example was read. Keep Capablanca's wording. Do not copy text from modern algebraic editions, whose edits are under copyright.
+
+Part I (71 lessons) is done. Part II (14 annotated games) is in the source text but not converted yet.
+
+## Look
+
+Two inks, wine and marigold. Dark squares are hatched like the 1921 diagrams. Schibsted Grotesk is the app speaking, Newsreader is Capablanca.
