@@ -1,6 +1,6 @@
 # Chess Companion
 
-A phone-first chess trainer:
+A phone-first chess trainer: https://jmhernandez1993.github.io/ChessCompanion/
 
 - **Book**: Capablanca's *Chess Fundamentals* (1921) complete: 71 interactive lessons and his 14 annotated games. You find the book's moves on the board, and every side line in the text can be tapped to see it.
 - **Puzzles**: five a day near your level, three of them leaning on planning and endings, plus unlimited practice.
@@ -18,7 +18,7 @@ npm run dev
 
 ## Put it on a phone
 
-Push to `main` on GitHub with Pages set to "GitHub Actions" (Settings, Pages). Open the site on the phone, then Share, Add to Home Screen.
+Open the site on the phone, then Share, Add to Home Screen. Every push to `main` updates it (Settings, Pages is set to "GitHub Actions").
 
 ## Credits
 
