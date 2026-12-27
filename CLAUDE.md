@@ -5,19 +5,20 @@ Phone-first chess trainer for one player rated about 800-1000 whose weak spot is
 ## Commands
 
 - `npm run dev`: run locally
-- `npm test`: replays every lesson and puzzle, checks the engine (run after touching data or `src/engine`)
+- `npm test`: replays every lesson and puzzle, checks the engine and the game review
 - `npm run build`: the installable app, in `dist/`
 - `npm run build:preview`: one page plus `data/`, in `dist-preview/`, for the private preview in chat
 - `npm run book`: rebuilds the lessons from the book text
 
 ## Trying changes from the phone
 
-The owner tests in chat on a phone. After a change: `npm run build:preview`, then update the existing artifact "Chess Companion" with `dist-preview/index.html` and any changed `data/*.json`. Keep the same artifact so progress saved in the browser survives. Never rename the `chess-companion` storage key or lesson ids.
+The owner tests in chat on a phone. After a change: `npm run build:preview`, then update the existing artifact "Chess Companion" with `dist-preview/index.html` and any changed `data/*.json`. Keep the same artifact so progress saved in the browser survives. Never rename the `chess-companion` storage key or lesson ids; new saved fields need a default in `src/store.ts`.
 
 ## Layout
 
-- `src/components/`: `Board` (tap, drag, keyboard), `Lesson`, `Book`, `Today` (daily puzzles), `Play`
+- `src/components/`: `Board` (tap, drag, keyboard), `Lesson`, `Book`, `Today` (daily puzzles), `Play`, `Review`
 - `src/engine/`: own engine (alpha-beta, runs in a worker); levels are in `client.ts`
+- `src/review/judge.ts`: verdict and explanation for each move, accuracy, planning notes tied to lessons
 - `src/store.ts`: everything saved on the device
 - `src/themes.ts`: what each puzzle idea teaches, strategic ones first
 - `public/data/`: generated, do not edit by hand
@@ -26,7 +27,7 @@ The owner tests in chat on a phone. After a change: `npm run build:preview`, the
 
 Text: Capablanca's *Chess Fundamentals* (1921, public domain), in `scripts/source/`. `scripts/convert-book.mjs` rewrites the old descriptive notation as algebraic and replays every move. When something reads wrong, fix it in `scripts/lib/book-fixes.mjs`, not in the JSON; `npm run book -- --report --only=43` shows how one example was read. Keep Capablanca's wording. Do not copy text from modern algebraic editions, whose edits are under copyright.
 
-Part I (71 lessons) is done. Part II (14 annotated games) is in the source text but not converted yet.
+All of it is converted: Part I (71 lessons) and Part II (14 annotated games, ids `g1` to `g14`). Whole games are shown from the winner's side, and can be followed along or guessed move by move.
 
 ## Look
 

@@ -5,6 +5,7 @@ import { set, useStore } from './store'
 import { Book } from './components/Book'
 import { LessonView } from './components/Lesson'
 import { Play } from './components/Play'
+import { ReviewView } from './components/Review'
 import { Today } from './components/Today'
 
 const load = async <T,>(f: string): Promise<T> => { const r = await fetch(`./data/${f}.json`); if (!r.ok) throw new Error(f); return r.json() }
@@ -26,6 +27,8 @@ export function App() {
   if (!lessons || !puzzles) return <main className="wait"><p>Setting up the board…</p></main>
   const i = lessons.findIndex((l) => l.id === s.lesson)
   if (s.tab === 'book' && i >= 0) return <main className="full"><LessonView key={lessons[i].id} lesson={lessons[i]} next={lessons[i + 1] ?? null} /></main>
+  const past = s.tab === 'play' && s.review != null ? s.past.find((p) => p.id === s.review) : undefined
+  if (past) return <ReviewView key={past.id} past={past} lessons={lessons} />
   return (
     <>
       <main>{s.tab === 'book' ? <Book lessons={lessons} chapters={chapters as Chapter[]} /> : s.tab === 'play' ? <Play /> : <Today puzzles={puzzles} lessons={lessons} />}</main>

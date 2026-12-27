@@ -36,26 +36,37 @@ const DIAG = [-17, -15, 15, 17], ORTH = [-16, -1, 1, 16]
 const bd = new Int8Array(128)
 let side = 1, castle = 0, ep = -1, half = 0
 let kw = 0, kb = 0, nodes = 0, stopAt = 0, stopped = false
+// kept up to date move by move: piece hashes, middlegame and endgame sums, game phase
+let hA = 0, hB = 0, sMg = 0, sEg = 0, sPh = 0
 const keys: number[] = [] // positions seen, for repetition
 
 const rnd = (() => { let s = 1070372; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return s | 0 } })()
 const Z = Array.from({ length: 13 * 128 }, rnd), ZC = Array.from({ length: 16 }, rnd), ZE = Array.from({ length: 128 }, rnd), ZS = rnd()
 const Z2 = Array.from({ length: 13 * 128 }, rnd)
-const hash = (): [number, number] => {
-  let h = side > 0 ? ZS : 0, g = 0
-  for (let s = 0; s < 128; s++) { if (s & 0x88) { s += 7; continue } const p = bd[s]; if (p) { h ^= Z[(p + 6) * 128 + s]; g ^= Z2[(p + 6) * 128 + s] } }
-  h ^= ZC[castle]; if (ep >= 0) h ^= ZE[ep]
-  return [h, g]
+const key = () => hA ^ (side > 0 ? ZS : 0) ^ ZC[castle] ^ (ep >= 0 ? ZE[ep] : 0)
+
+// value of each piece on each square, White positive: index (piece + 6) * 128 + square
+const VM = new Int16Array(13 * 128), VE = new Int16Array(13 * 128)
+for (let p = 1; p <= 6; p++) for (let q = 0; q < 128; q++) {
+  if (q & 0x88) continue
+  const w = (q >> 4) * 8 + (q & 7), b = (7 - (q >> 4)) * 8 + (q & 7)
+  VM[(p + 6) * 128 + q] = MG[p] + T[p][0][w]; VE[(p + 6) * 128 + q] = EG[p] + T[p][1][w]
+  VM[(6 - p) * 128 + q] = -MG[p] - T[p][0][b]; VE[(6 - p) * 128 + q] = -EG[p] - T[p][1][b]
+}
+/** Adds (d = 1) or removes (d = -1) a piece from the running sums; the board itself is set by the caller. */
+function tally(p: number, q: number, d: number) {
+  const i = (p + 6) * 128 + q
+  hA ^= Z[i]; hB ^= Z2[i]; sMg += d * VM[i]; sEg += d * VE[i]; sPh += d * PHASE[p < 0 ? -p : p]
 }
 
 export function load(fen: string) {
-  bd.fill(0)
+  bd.fill(0); hA = hB = sMg = sEg = sPh = 0; top = 0
   const [b, s, c, e, hm] = fen.split(' ')
   let sq = 0
   for (const ch of b) {
     if (ch === '/') sq += 8
     else if (ch >= '1' && ch <= '8') sq += +ch
-    else { const p = LET.indexOf(ch.toLowerCase()); bd[sq] = ch < 'a' ? p : -p; if (p === K) { if (ch === 'K') kw = sq; else kb = sq } sq++ }
+    else { const p = LET.indexOf(ch.toLowerCase()); bd[sq] = ch < 'a' ? p : -p; tally(bd[sq], sq, 1); if (p === K) { if (ch === 'K') kw = sq; else kb = sq } sq++ }
   }
   side = s === 'b' ? -1 : 1
   castle = (c?.includes('K') ? 1 : 0) | (c?.includes('Q') ? 2 : 0) | (c?.includes('k') ? 4 : 0) | (c?.includes('q') ? 8 : 0)
@@ -107,16 +118,23 @@ function gen(caps: boolean): number[] {
   return out
 }
 
-const undo: number[][] = []
+const undo = new Int32Array(13 * 512)
+let top = 0
 const KEEP = new Int8Array(128).fill(15)
 KEEP[0x70] = 15 & ~2; KEEP[0x77] = 15 & ~1; KEEP[0x74] = 15 & ~3; KEEP[0x00] = 15 & ~8; KEEP[0x07] = 15 & ~4; KEEP[0x04] = 15 & ~12
 function make(m: number): boolean {
   const f = m & 127, t = (m >> 7) & 127, pr = (m >> 14) & 7, fl = m >> 17
-  const p = bd[f], c = fl === 1 ? bd[t + 16 * side] : bd[t]
-  undo.push([m, p, c, castle, ep, half, kw, kb])
-  bd[f] = 0; bd[t] = pr ? pr * side : p
-  if (fl === 1) bd[t + 16 * side] = 0
-  if (fl === 2) { if (t > f) { bd[t - 1] = bd[t + 1]; bd[t + 1] = 0 } else { bd[t + 1] = bd[t - 2]; bd[t - 2] = 0 } }
+  const p = bd[f], cs = fl === 1 ? t + 16 * side : t, c = bd[cs]
+  undo[top] = m; undo[top + 1] = p; undo[top + 2] = c; undo[top + 3] = castle; undo[top + 4] = ep; undo[top + 5] = half; undo[top + 6] = kw; undo[top + 7] = kb
+  undo[top + 8] = hA; undo[top + 9] = hB; undo[top + 10] = sMg; undo[top + 11] = sEg; undo[top + 12] = sPh
+  top += 13
+  tally(p, f, -1); if (c) tally(c, cs, -1)
+  bd[f] = 0; if (fl === 1) bd[cs] = 0
+  bd[t] = pr ? pr * side : p; tally(bd[t], t, 1)
+  if (fl === 2) {
+    const a = t > f ? t + 1 : t - 2, z = t > f ? t - 1 : t + 1, r = bd[a]
+    tally(r, a, -1); tally(r, z, 1); bd[z] = r; bd[a] = 0
+  }
   if (p === K) kw = t; else if (p === -K) kb = t
   castle &= KEEP[f] & KEEP[t]
   ep = fl === 3 ? (f + t) >> 1 : -1
@@ -126,48 +144,52 @@ function make(m: number): boolean {
   return true
 }
 function unmake() {
-  const [m, p, c, ca, e, h, w, b] = undo.pop()!
-  side = -side; castle = ca; ep = e; half = h; kw = w; kb = b
+  top -= 13
+  const m = undo[top], c = undo[top + 2]
+  side = -side; castle = undo[top + 3]; ep = undo[top + 4]; half = undo[top + 5]; kw = undo[top + 6]; kb = undo[top + 7]
+  hA = undo[top + 8]; hB = undo[top + 9]; sMg = undo[top + 10]; sEg = undo[top + 11]; sPh = undo[top + 12]
   const f = m & 127, t = (m >> 7) & 127, fl = m >> 17
-  bd[f] = p
+  bd[f] = undo[top + 1]
   if (fl === 1) { bd[t] = 0; bd[t + 16 * side] = c } else bd[t] = c
   if (fl === 2) { if (t > f) { bd[t + 1] = bd[t - 1]; bd[t - 1] = 0 } else { bd[t - 2] = bd[t + 1]; bd[t + 1] = 0 } }
 }
 
+const TEMPO = 14
 function evaluate(): number {
-  let mg = 0, eg = 0, ph = 0, pieces = 0
-  for (let s = 0; s < 128; s++) {
-    if (s & 0x88) { s += 7; continue }
-    const x = bd[s]
-    if (!x) continue
-    const w = x > 0, p = w ? x : -x, i = w ? (s >> 4) * 8 + (s & 7) : (7 - (s >> 4)) * 8 + (s & 7), g = w ? 1 : -1
-    mg += g * (MG[p] + T[p][0][i]); eg += g * (EG[p] + T[p][1][i]); ph += PHASE[p]; if (p !== K) pieces += g * (p === P ? 1 : EG[p])
-  }
+  let eg = sEg
   // with a winning material edge and few pieces left, drive the bare king to the edge
-  if (ph < 10 && Math.abs(pieces) > 250) {
-    const g = pieces > 0 ? 1 : -1, l = g > 0 ? kb : kw, win = g > 0 ? kw : kb
+  if (sPh < 10 && (eg > 250 || eg < -250)) {
+    const g = eg > 0 ? 1 : -1, l = g > 0 ? kb : kw, win = g > 0 ? kw : kb
     const far = Math.max(3 - (l & 7), (l & 7) - 4) + Math.max(3 - (l >> 4), (l >> 4) - 4)
     const dist = Math.abs((l & 7) - (win & 7)) + Math.abs((l >> 4) - (win >> 4))
     eg += g * (far * 12 + (14 - dist) * 5)
   }
-  const m = Math.min(ph, 24)
-  return (side * (mg * m + eg * (24 - m))) / 24 | 0
+  const m = sPh > 24 ? 24 : sPh
+  return (side * ((sMg * m + eg * (24 - m)) / 24) + TEMPO) | 0
 }
 
-const TT = new Map<number, [number, number, number, number, number]>() // key -> check, depth, flag, score, move
+// transposition table: check, depth and kind, score, move
+const SIZE = 1 << 18, tK = new Int32Array(SIZE), tK2 = new Int32Array(SIZE), tD = new Int16Array(SIZE), tS = new Int32Array(SIZE), tM = new Int32Array(SIZE)
+const stored = (k: number, k2: number) => { const i = k & (SIZE - 1); return tK[i] === k && tK2[i] === k2 && tD[i] ? i : -1 }
+const save = (k: number, k2: number, d: number, kind: number, sc: number, m: number) => { const i = k & (SIZE - 1); tK[i] = k; tK2[i] = k2; tD[i] = (d + 1) * 4 + kind; tS[i] = sc; tM[i] = m }
+const forget = () => { tD.fill(0) }
 const killers: number[][] = Array.from({ length: 64 }, () => [0, 0])
 let hist = new Int32Array(1 << 14)
 const val = (x: number) => MG[x < 0 ? -x : x]
 function order(ms: number[], tt: number, ply: number) {
-  const sc = ms.map((m) => {
-    if (m === tt) return 1e9
-    const c = m >> 17 === 1 ? P : bd[(m >> 7) & 127]
-    if (c || m >> 14 & 7) return 1e6 + val(c) * 10 - val(bd[m & 127]) / 10 + MG[m >> 14 & 7]
-    if (m === killers[ply]?.[0]) return 9e5
-    if (m === killers[ply]?.[1]) return 8e5
-    return hist[m & 16383]
-  })
-  return ms.map((m, i) => [sc[i], m]).sort((a, b) => b[0] - a[0]).map((x) => x[1])
+  const n = ms.length, sc = new Array<number>(n), k = killers[ply]
+  for (let i = 0; i < n; i++) {
+    const m = ms[i], c = m >> 17 === 1 ? P : bd[(m >> 7) & 127], pr = (m >> 14) & 7
+    sc[i] = m === tt ? 1e9 : c || pr ? 1e6 + val(c) * 10 - val(bd[m & 127]) / 10 + MG[pr] : k && m === k[0] ? 9e5 : k && m === k[1] ? 8e5 : hist[m & 16383]
+  }
+  // insertion sort: lists are short and mostly in order
+  for (let i = 1; i < n; i++) {
+    const x = sc[i], m = ms[i]
+    let j = i - 1
+    while (j >= 0 && sc[j] < x) { sc[j + 1] = sc[j]; ms[j + 1] = ms[j]; j-- }
+    sc[j + 1] = x; ms[j + 1] = m
+  }
+  return ms
 }
 function quiesce(a: number, b: number, d: number): number {
   if ((++nodes & 1023) === 0 && Date.now() > stopAt) stopped = true
@@ -185,19 +207,19 @@ function quiesce(a: number, b: number, d: number): number {
   }
   return a
 }
-const MATE = 30000
+export const MATE = 30000
 function search(d: number, a: number, b: number, ply: number, nul: boolean): number {
   if ((++nodes & 1023) === 0 && Date.now() > stopAt) stopped = true
   if (stopped) return 0
-  const [k, k2] = hash()
+  const k = key(), k2 = hB
   if (ply > 0 && (half >= 100 || keys.lastIndexOf(k) >= 0)) return 0
   const chk = inCheck()
   if (chk) d++
   if (d <= 0) return quiesce(a, b, 8)
-  const e = TT.get(k), hit = e && e[0] === k2
-  if (hit && ply > 0 && e[1] >= d) {
-    const s = e[3]
-    if (e[2] === 0 || (e[2] === 1 && s >= b) || (e[2] === 2 && s <= a)) return s
+  const e = stored(k, k2)
+  if (e >= 0 && ply > 0 && (tD[e] >> 2) - 1 >= d) {
+    const s = tS[e], kind = tD[e] & 3
+    if (kind === 0 || (kind === 1 && s >= b) || (kind === 2 && s <= a)) return s
   }
   if (nul && d >= 3 && !chk && ply > 0 && evaluate() >= b) {
     let big = false
@@ -207,7 +229,7 @@ function search(d: number, a: number, b: number, ply: number, nul: boolean): num
   let bestS = -1e9, bestM = 0, n = 0
   const a0 = a
   keys.push(k)
-  for (const m of order(gen(false), hit ? e[4] : 0, ply)) {
+  for (const m of order(gen(false), e >= 0 ? tM[e] : 0, ply)) {
     const quiet = !bd[(m >> 7) & 127] && !(m >> 14 & 7) && m >> 17 !== 1
     if (!make(m)) continue
     n++
@@ -226,23 +248,42 @@ function search(d: number, a: number, b: number, ply: number, nul: boolean): num
   }
   keys.pop()
   if (!n) return chk ? -MATE + ply : 0
-  if (TT.size > 4e5) TT.clear()
-  if (Math.abs(bestS) < MATE - 200) TT.set(k, [k2, d, bestS >= b ? 1 : bestS > a0 ? 0 : 2, bestS, bestM])
+  if (Math.abs(bestS) < MATE - 200) save(k, k2, d, bestS >= b ? 1 : bestS > a0 ? 0 : 2, bestS, bestM)
   return bestS
 }
 
 const name = (s: number) => 'abcdefgh'[s & 7] + (8 - (s >> 4))
 export const uci = (m: number) => name(m & 127) + name((m >> 7) & 127) + (m >> 14 & 7 ? LET[m >> 14 & 7] : '')
 
-export interface Ask { fen: string; depth: number; ms: number; noise?: number; slip?: number; past?: string[] }
-export interface Reply { move: string | null; score: number; depth: number; nodes: number }
+export interface Ask {
+  fen: string; depth: number; ms: number; noise?: number; slip?: number; past?: string[]
+  /** leave this move out, to learn how much better it is than the rest */
+  skip?: string
+  /** also return the line the engine expects */
+  line?: boolean
+}
+export interface Reply { move: string | null; score: number; depth: number; nodes: number; line?: string[] }
+
+/** The expected continuation, read back from the transposition table. */
+function readLine(first: number, max: number): string[] {
+  const out: string[] = []
+  let m = first, n = 0
+  while (m && n < max) {
+    if (!gen(false).includes(m) || !make(m)) break
+    out.push(uci(m)); n++
+    const e = stored(key(), hB)
+    m = e >= 0 ? tM[e] : 0
+  }
+  while (n--) unmake()
+  return out
+}
 
 /** Best move for the side to move; score in centipawns from that side's view. */
-export function think({ fen, depth, ms, noise = 0, slip = 0, past = [] }: Ask): Reply {
-  keys.length = 0; undo.length = 0; TT.clear(); hist = new Int32Array(1 << 14); for (const k of killers) k[0] = k[1] = 0
-  for (const f of past) { load(f); keys.push(hash()[0]) }
+export function think({ fen, depth, ms, noise = 0, slip = 0, past = [], skip, line }: Ask): Reply {
+  keys.length = 0; top = 0; forget(); hist = new Int32Array(1 << 14); for (const k of killers) k[0] = k[1] = 0
+  for (const f of past) { load(f); keys.push(key()) }
   load(fen); nodes = 0; stopped = false; stopAt = Date.now() + ms
-  let roots = gen(false).filter((m) => { const ok = make(m); if (ok) unmake(); return ok }).map((m) => ({ m, s: 0 }))
+  let roots = gen(false).filter((m) => { const ok = make(m); if (ok) unmake(); return ok && uci(m) !== skip }).map((m) => ({ m, s: 0 }))
   if (!roots.length) return { move: null, score: inCheck() ? -MATE : 0, depth: 0, nodes }
   let done = 0
   for (let d = 1; d <= depth && !stopped; d++) {
@@ -269,12 +310,12 @@ export function think({ fen, depth, ms, noise = 0, slip = 0, past = [] }: Ask): 
     const n = roots.map((r) => ({ ...r, v: r.s + (Math.random() - .5) * 2 * noise })).sort((x, y) => y.v - x.v)
     pick = n[0]
   }
-  return { move: uci(pick.m), score: pick.s, depth: done, nodes }
+  return { move: uci(pick.m), score: pick.s, depth: done, nodes, ...(line ? { line: readLine(pick.m, 8) } : {}) }
 }
 
 /** Counts leaf positions; used to check move generation. */
 export function perft(fen: string, d: number): number {
-  load(fen); undo.length = 0
+  load(fen)
   const go = (n: number): number => { if (!n) return 1; let c = 0; for (const m of gen(false)) if (make(m)) { c += go(n - 1); unmake() } return c }
   return go(d)
 }

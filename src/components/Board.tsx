@@ -39,10 +39,13 @@ interface Props {
   marks?: string[]
   bad?: string | null
   mini?: boolean
+  /** a move to point at, and a verdict to pin on a square */
+  arrow?: string | null
+  badge?: { sq: string; sign: string; tone: string } | null
   onMove?: (m: { from: string; to: string; promotion?: string }) => void
 }
 
-export function Board({ fen, side = 'w', can = null, last, marks = [], bad, mini, onMove }: Props) {
+export function Board({ fen, side = 'w', can = null, last, marks = [], bad, mini, arrow, badge, onMove }: Props) {
   const [men, setMen] = useState<Man[]>(() => settle([], fen))
   const shown = useRef(fen)
   if (shown.current !== fen) { shown.current = fen; setMen((m) => settle(m, fen)) }
@@ -149,6 +152,17 @@ export function Board({ fen, side = 'w', can = null, last, marks = [], bad, mini
         )
       })}
       {targets.map((s) => spot(s, now[s] ? 'take' : 'dot'))}
+      {arrow && (() => {
+        const [a, b] = xy(arrow.slice(0, 2)), [c, d] = xy(arrow.slice(2, 4)), x1 = a + .5, y1 = b + .5, x2 = c + .5, y2 = d + .5
+        const l = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / l, uy = (y2 - y1) / l, hx = x2 - ux * .42, hy = y2 - uy * .42
+        return (
+          <svg className="arrow" viewBox="0 0 8 8" aria-hidden="true">
+            <line x1={x1 + ux * .25} y1={y1 + uy * .25} x2={hx} y2={hy} />
+            <polygon points={`${x2 - ux * .05},${y2 - uy * .05} ${hx - uy * .26},${hy + ux * .26} ${hx + uy * .26},${hy - ux * .26}`} />
+          </svg>
+        )
+      })()}
+      {badge && <i className="pin" style={place(badge.sq)}><b className={badge.tone}>{badge.sign}</b></i>}
       {promo && (
         <div className="promo" onPointerDown={(e) => e.stopPropagation()}>
           <p>Promote to</p>

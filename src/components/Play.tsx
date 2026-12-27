@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Side } from '../types'
-import { set, useStore, type Game } from '../store'
+import { dayKey, keep, set, useStore, type Game, type Past } from '../store'
 import { ask, LEVELS } from '../engine/client'
 import type { Reply } from '../engine/engine'
 import { Board } from './Board'
@@ -9,6 +9,9 @@ import { Board } from './Board'
 const parts = (u: string) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] })
 const replay = (g: Game) => { const c = new Chess(g.start), seen = [c.fen()]; for (const m of g.moves) { c.move(parts(m)); seen.push(c.fen()) } return { c, seen } }
 const pawns = (cp: number) => (cp >= 800 ? 'a Queen' : cp >= 430 ? 'a Rook' : cp >= 260 ? 'a piece' : 'about two Pawns')
+
+const when = (d: string) => { const [y, m, x] = d.split('-').map(Number); return new Date(y, m - 1, x).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }
+const idOf = (g: Game) => g.id ?? 1
 
 function Setup() {
   const s = useStore()
@@ -21,8 +24,9 @@ function Setup() {
         <fieldset><legend>Level</legend><div className="seg">{LEVELS.map((l) => <button key={l.n} aria-pressed={s.level === l.n} onClick={() => set({ level: l.n })}>{l.n}</button>)}</div><p>{lv.note}.</p></fieldset>
         <fieldset><legend>You play</legend><div className="seg">{([['w', 'White'], ['b', 'Black'], ['r', 'Either']] as const).map(([k, t]) => <button key={k} aria-pressed={me === k} onClick={() => setMe(k)}>{t}</button>)}</div></fieldset>
         <label className="check"><input type="checkbox" checked={s.coach} onChange={(e) => set({ coach: e.target.checked })} /><span>Warn me when I'm about to lose material</span></label>
-        <button className="btn" onClick={() => set({ game: { start: DEFAULT_POSITION, moves: [], level: s.level, me: me === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : me } })}>Start game</button>
+        <button className="btn" onClick={() => set({ game: { start: DEFAULT_POSITION, moves: [], level: s.level, me: me === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : me, id: Date.now() } })}>Start game</button>
       </div>
+      {s.past.length > 0 && <div className="history"><h2>Your games</h2><ul>{s.past.map((p) => <li key={p.id}><button onClick={() => set({ review: p.id })}><i className={p.result} aria-hidden="true" /><span>{p.result === 'won' ? 'Won' : p.result === 'lost' ? 'Lost' : 'Drew'} at level {p.game.level}<small>{when(p.day)}, {Math.ceil(p.game.moves.length / 2)} moves</small></span><em>{p.acc != null ? `${p.acc}` : 'Review'}</em></button></li>)}</ul></div>}
     </section>
   )
 }
@@ -66,13 +70,17 @@ function Match({ game }: { game: Game }) {
   }
   const hint = async () => { const r = await best.current?.r; if (r?.move) setMarks((x) => (x.length ? [r.move!.slice(0, 2), r.move!.slice(2, 4)] : [r.move!.slice(0, 2)])) }
   // undo to the person's previous turn: their own move, and the reply if there was one
-  const undo = game.resigned ? 0 : c.turn() === game.me ? 2 : 1
+  const undo = c.turn() === game.me ? 2 : 1
   const mineCount = Math.floor((game.moves.length + (game.start.split(' ')[1] === game.me ? 1 : 0)) / 2)
   const back = () => set({ game: { ...game, resigned: false, moves: game.moves.slice(0, game.moves.length - undo) } })
 
   const won = c.isCheckmate() && c.turn() !== game.me
   const status = warn ? 'Are you sure?' : game.resigned ? 'You resigned' : c.isCheckmate() ? (won ? 'Checkmate. You win.' : 'Checkmate. The computer wins.')
     : c.isStalemate() ? 'Stalemate. A draw.' : c.isGameOver() ? 'A draw.' : mine ? (c.isCheck() ? 'You are in check' : 'Your move') : 'Thinking…'
+  // a finished game goes into the list; a resignation counts as a loss
+  const result: Past['result'] | null = !over ? null : game.resigned ? 'lost' : c.isCheckmate() ? (won ? 'won' : 'lost') : 'drew'
+  const how = game.resigned ? 'by resignation' : c.isCheckmate() ? 'by checkmate' : c.isStalemate() ? 'by stalemate' : c.isInsufficientMaterial() ? 'with too few pieces to mate' : c.isThreefoldRepetition() ? 'by repetition' : 'by the fifty-move rule'
+  useEffect(() => { if (result && game.moves.length > 1) keep({ id: idOf(game), day: dayKey(), game, result, how }) }, [result]) // eslint-disable-line react-hooks/exhaustive-deps
   const sans = c.history(), first = +game.start.split(' ')[5], b0 = game.start.split(' ')[1] === 'b' ? 1 : 0
   const last = warn ? warn.uci.slice(0, 4) : game.moves.at(-1)?.slice(0, 4) ?? null
 
@@ -89,8 +97,9 @@ function Match({ game }: { game: Game }) {
         <>
           <p className="score" ref={list}>{sans.length ? sans.map((x, i) => <span key={i}>{(i + b0) % 2 === 0 || i === 0 ? <i>{first + ((i + b0) >> 1)}.{(i + b0) % 2 ? '..' : ''}</i> : null}{x} </span>) : 'Moves appear here.'}</p>
           <div className="row pad">
-            {over ? <button className="btn" onClick={() => set({ game: { ...game, moves: [], resigned: false } })}>Play again</button> : <button className="btn quiet" onClick={hint} disabled={!mine}>Hint</button>}
-            <button className="btn quiet" onClick={back} disabled={busy || !mineCount}>Take back</button>
+            {over && game.moves.length > 1 ? <button className="btn" onClick={() => set({ review: idOf(game) })}>Review game</button> : over ? null : <button className="btn quiet" onClick={hint} disabled={!mine}>Hint</button>}
+            {over && <button className="btn quiet" onClick={() => set({ game: { ...game, moves: [], resigned: false, id: Date.now() } })}>Play again</button>}
+            {!over && <button className="btn quiet" onClick={back} disabled={busy || !mineCount}>Take back</button>}
             <button className="btn quiet" onClick={() => (over || !sans.length ? set({ game: null }) : set({ game: { ...game, resigned: true } }))}>{over || !sans.length ? 'New game' : 'Resign'}</button>
           </div>
         </>

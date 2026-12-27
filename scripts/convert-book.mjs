@@ -16,8 +16,7 @@ const START = new Chess().fen()
 /* ---------- 1. clean text into blocks ---------- */
 let raw = readFileSync(txt, 'utf8').replace(/\r/g, '')
 const a = raw.indexOf('PART I\n\nCHAPTER I')
-const b = raw.indexOf('PART II\n', a)
-raw = raw.slice(a, b)
+raw = raw.slice(a, raw.search(/\n\[1\] /))
 for (const [from, to] of FIXES.text) {
   if (!raw.includes(from)) throw new Error('text fix not found: ' + from)
   raw = raw.replace(from, to)
@@ -55,6 +54,14 @@ for (let i = 0; i < blocks.length; i++) {
   const bl = blocks[i], t = bl.text
   if (/^PART I$/.test(t)) continue
   let m
+  if (/^PART II$/.test(t)) { flushText(); chapter = { n: 'games', title: 'ILLUSTRATIVE GAMES', intro: [] }; section = null; lesson = null; continue }
+  if ((m = t.match(/^GAME (\d+)\. (.+)$/))) {
+    const where = blocks[++i].text.replace(/[()]/g, '').replace(/([a-z]) (\d{4})$/, '$1, $2'), who = blocks[++i].text.match(/^White: (.+?)\.? Black: (.+?)\.?$/)
+    section = { n: +m[1], title: m[2] }
+    lesson = { ex: null, key: 'g' + m[1], game_: +m[1], opening: m[2], where, pw: who[1], pb: who[2], chapter, section, blocks: [], fig: null, whole: true }
+    lessons.push(lesson)
+    continue
+  }
   if (/^CHAPTER [IVX]+$/.test(t)) { flushText(); chapter = { n: t.slice(8), title: blocks[++i].text, intro: [] }; section = null; lesson = null; continue }
   if ((m = t.match(/^(\d+)\. ([A-Z][^a-z]{4,}?)(?: _v\._ [^a-z]+)?(?: _EN MASSE_)?(?: \(.*\))?$/)) && bl.kind === 'p') {
     flushText(); section = { n: +m[1], title: t.replace(/^\d+\. /, '').replace(/ \(.*\)$/, '').replace(/_/g, '') }; lesson = null; pendingFig = null
@@ -105,6 +112,7 @@ function convert(L) {
       if (bl.kind === 'table') break
     }
   }
+  if (L.whole) startFig = null
   if (fx.fig !== undefined) startFig = fx.fig
   const toks = []
   L.blocks.forEach((bl, bi) => {
@@ -165,14 +173,14 @@ function convert(L) {
     mvNo++
     const o = fx.moves?.[mvNo] ?? (fx.vars?.some(([a, b]) => mvNo >= a && mvNo <= b) ? { as: 'var' } : undefined)
     const alone = tok.n == null
-    const joined = alone && prevMv && /^[\s¦]*[,;.]?\s*(best|\([^)]*\))?[,;]?[\s¦]*$/.test(textSince.replace(/¶/g, '')) && !(/¶/.test(textSince) && !tok.table)
+    const joined = alone && prevMv && /^[\s¦]*[,;.]?\s*(best|e\.p\.|\([^)]*\))?[,;]?[\s¦]*$/.test(textSince.replace(/¶/g, '')) && !(/¶/.test(textSince) && !tok.table)
     let role, idx
     if (o?.as === 'skip') { out.push({ t: 'txt', s: o.text }); textSince = ''; return }
     if (!alone) {
       idx = idxOf(tok.n, tok.dots)
       const contV = v && v.idx + 1 === idx
       const isMain = (idx === game.length - 1 && !tok.paren && tok.table) || (idx === game.length - 1 && !tok.paren && !(contV && prevMv?.role === 'var' && !/¶/.test(textSince)) && !/\b(if|had|suppose|should|cannot win|can't win|e\.g\.|instead|after)\b[^.;:]*$/i.test(textSince.slice(-60)))
-      role = isMain ? 'main' : 'var'
+      role = isMain && !(L.whole && !tok.table) ? 'main' : 'var' // in a whole game, only the printed columns are the game
     } else if (joined) { role = prevMv.role; idx = prevMv.idx + 1 } else role = 'idea'
     if (o?.as) role = o.as
     if (role === 'main') idx = game.length - 1
@@ -199,6 +207,7 @@ function convert(L) {
       if (altFirst && prevMv?.role === 'var' && !/¶/.test(textSince)) opts.push(prevMv.base)
       if (v && prevMv?.role !== 'main' && !newSentence) opts.push([v.fen, v.idx + 1])
       const alt = cur > 0 ? [[game[cur - 1].fen, cur - 1]] : [], now = [[game[cur].fen, cur]], nul = [[flip(game[cur].fen), cur, true]]
+      if (L.whole && joined && v) opts.unshift([v.fen, v.idx + 1]) // "If then A; B, C": carry on the same line
       opts.push(...(/threat/i.test(cue) ? [...nul, ...alt, ...now] : altFirst ? [...alt, ...now, ...nul] : [...now, ...alt, ...nul]))
     }
     opts = opts.filter(Boolean)
@@ -273,7 +282,7 @@ function prose(text, key) {
     .replace(/\b([KQ] (?:Kt|B|R)) (?=P\b|Pawns?\b)/g, (_, f) => PAWN[f] + '-')
     .replace(/\b([KQ]) (?=P\b)/g, (_, f) => PAWN[f] + '-')
     .replace(/\b(Kt|R|B)(?=(?:'s)? P\b)/g, (f) => WORD[f] + "'s")
-    .replace(/\bP(?=\b(?!\.? ?[A-Z][a-z]))/g, 'Pawn')
+    .replace(/-P\b/g, '-Pawn').replace(/\bP(?=\b(?!\.? ?[A-Z][a-z]))/g, 'Pawn')
     .replace(/\bdis\. ch\./g, '(discovered check).').replace(/\b([KQ]) (?=(?:Kt|B|R)\b)/g, (_, f) => WORD[f] + "'s ")
     .replace(/(?<![A-Z]\. ?|[A-Z]\. [A-Z]\. )\b(Kt|K|Q|R|B)\b(?!\.\w)/g, (m, f, at, all) => {
       if (/(King|Queen)'s $/.test(all.slice(0, at))) return WORD[f]
@@ -287,8 +296,9 @@ function prose(text, key) {
 }
 const SQTOK = /\b(?:[KQ] )?(?:Kt|B|R|K|Q) ?[1-8]\b/g
 const cap = (t) => t.charAt(0) + t.slice(1).toLowerCase()
-const nice = (t) => cap(t.trim()).replace(/ruy lopez/, 'Ruy Lopez').replace(/ knight/g, ' Knight').replace(/ bishop/g, ' Bishop').replace(/\brook/g, 'Rook').replace(/\bpawn/g, 'Pawn').replace(/ pieces?/g, (m) => m).replace(/ _v\._ /g, ' v. ')
+const nice = (t) => cap(t.trim()).replace(/ruy lopez/i, 'Ruy Lopez').replace(/ knight/g, ' Knight').replace(/ bishop/g, ' Bishop').replace(/\brook/g, 'Rook').replace(/\bpawn/g, 'Pawn').replace(/ pieces?/g, (m) => m).replace(/ _v\._ /g, ' v. ')
 
+const surname = (n) => n.split(' ').at(-1)
 const data = done.map((L) => {
   const key = L.key ?? L.ex ?? 's' + L.section.n
   const sqs = (FIXES.squares[key] ?? '').split(' ').filter(Boolean)
@@ -329,7 +339,9 @@ const data = done.map((L) => {
   const kings = /K/.test(L.start) && /k/.test(L.start.split(' ')[0])
   return {
     id: String(key), ex: L.ex ?? null, part: L.part, ch: L.chapter.n, sec: L.section.n,
-    title: FIXES.titles[key], start: L.start.replace(/ - - 0 \d+$/, ' - - 0 1'), n0: L.n0 || 1,
+    title: L.whole ? `${surname(L.pw)} v. ${surname(L.pb)}` : FIXES.titles[key],
+    ...(L.whole ? { game: { n: L.game_, white: L.pw, black: L.pb, where: L.where, opening: nice(L.opening).replace('Queen\'s gambit', "Queen's Gambit").replace(/ defence/, ' Defence').replace(/ declined/, ' Declined').replace(/ game/, ' Game'), result: FIXES.games[key][0], about: FIXES.games[key][1] } } : {}),
+    start: L.start.replace(/ - - 0 \d+$/, ' - - 0 1'), n0: L.n0 || 1,
     hero: FIXES.hero[key] ?? L.start.split(' ')[1], line: L.game.slice(1).map((g) => g.san), kings,
     board: L.startFig != null || L.game.length > 1, body: paras,
   }

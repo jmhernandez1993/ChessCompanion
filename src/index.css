@@ -57,6 +57,13 @@ nav button[aria-current] svg { fill: var(--gold); stroke: var(--link) }
 .go span { color: var(--soft); font-size: 14px }
 .go b { font: 600 20px/1.25 Newsreader, Georgia, serif }
 
+/* long games: read along or find the moves */
+.bar:has(.mode) { grid-template-columns: 44px 1fr auto }
+.mode { min-height: 40px; padding: 4px 12px; border-radius: 4px; background: #ffffff22; font-size: 14px; font-weight: 650 }
+.narrow { width: 56px; font-size: 22px; padding: 0 } .act .btn.wide { flex: 1 }
+.read .meta { font: 15px/1.45 Schibsted, sans-serif; color: var(--soft); margin-bottom: 14px }
+.sec button span small { display: block; font: 14px/1.35 Schibsted, sans-serif }
+
 /* the board: dark squares are hatched, as in the 1921 diagrams */
 .stage { position: relative; background: var(--field); display: grid; justify-items: center }
 .board { position: relative; width: min(100vw, 620px, 58vh); width: min(100vw, 620px, 58dvh); aspect-ratio: 1; user-select: none; -webkit-user-select: none; touch-action: pan-y; overflow: hidden; container-type: inline-size }
@@ -153,5 +160,50 @@ fieldset p { color: var(--soft); margin-top: 8px }
   .lesson .stage { grid-row: 2 / 4; align-content: center }
   .lesson .board:not(.mini) { width: min(46vw, 78dvh) }
   .read { grid-column: 2 } .act { grid-column: 2 }
+  .walk { grid-template-rows: auto auto 1fr auto } .walk .graph { grid-column: 1 / -1 } .walk .stage { grid-row: 3 / 5 }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
+
+/* arrows and verdicts on the board */
+.arrow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; opacity: .88 }
+.arrow line { stroke: #1c7355; stroke-width: .2; stroke-linecap: round }
+.arrow polygon { fill: #1c7355 }
+.board .pin { z-index: 6 }
+.pin b { position: absolute; top: -8%; inset-inline-end: -8%; min-width: 52%; height: 52%; padding: 0 3px; display: grid; place-content: center; border-radius: 99px; color: #fff; font: 800 clamp(11px, 3.400cqw, 17px)/1 Schibsted, sans-serif; border: 2px solid #fff }
+.gd { background: #1c7355 } .bk { background: #8a2647 } .sl { background: #f5b62f } .bd { background: #c2391f }
+.pin .sl { color: #2b0f1a }
+
+/* game review */
+.bar.plain { padding-bottom: 12px }
+.acc { display: grid; grid-template-columns: 1fr 1fr; background: var(--field); color: #fff; padding: 4px 18px 16px }
+.acc b { display: block; font-size: 52px; line-height: 1; font-weight: 750; letter-spacing: -.03em; font-variant-numeric: tabular-nums }
+.acc div + div b { opacity: .62 }
+.acc span { font-size: 14px; color: #f6d9df }
+.graph { position: relative; background: #4a1226; flex: none }
+.graph svg { display: block; width: 100%; height: 84px; touch-action: none; cursor: pointer }
+.walk .graph svg { height: 46px }
+.graph polygon { fill: var(--light) }
+.graph line { stroke: #a65b70; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 3 3 }
+.graph .here { stroke: var(--gold); stroke-width: 3; stroke-dasharray: none }
+.graph i { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; border: 2px solid #fff; pointer-events: none }
+.review h2, .history h2 { font-size: 19px; padding: 26px 18px 4px }
+.turn button { display: grid; gap: 6px; justify-items: start; width: 100%; text-align: start; padding: 12px 18px; border-bottom: 1px solid var(--line) }
+.turn em { font-style: normal; font-weight: 650; color: var(--link) }
+.chip { display: inline-block; padding: 2px 8px; border-radius: 3px; color: #fff; font-weight: 700 }
+.chip.sl { color: #2b0f1a }
+.count { width: calc(100% - 36px); margin: 6px 18px 0; border-collapse: collapse; font-size: 16px }
+.count th { text-align: start; font-weight: 550; padding: 7px 0 } .count thead th { color: var(--soft); font-size: 14px }
+.count td, .count thead th + th { text-align: end; font-variant-numeric: tabular-nums; width: 84px }
+.count tbody tr { border-top: 1px solid var(--line) }
+.count i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-inline-end: 10px }
+.fine { padding: 16px 18px 0; color: var(--soft); font-size: 14px }
+.wait-in { justify-items: stretch } .wait-in p:last-child { color: var(--soft) }
+.wait-in progress { width: 100%; height: 10px; appearance: none; border: 0; background: var(--tint) }
+.wait-in progress::-webkit-progress-bar { background: var(--tint) }
+.talk { font: 17px/1.5 Schibsted, sans-serif } .talk .row { margin-top: 14px }
+.verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600 }
+.walk .board:not(.mini) { width: min(100vw, 620px, 43vh); width: min(100vw, 620px, 43dvh) }
+.step .btn { min-width: 56px } .step .btn.quiet { font-size: 22px; padding: 0 } .step .btn:last-child { flex: 1 }
+.history li button { display: grid; grid-template-columns: 14px 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: start; min-height: 58px; padding: 8px 18px; border-bottom: 1px solid var(--line) }
+.history i { width: 14px; height: 14px; border: 2px solid var(--soft) } .history i.won { background: var(--gold); border-color: var(--gold) } .history i.drew { background: linear-gradient(135deg, var(--gold) 50%, transparent 0) }
+.history span { font-weight: 650 } .history small { display: block; font-weight: 400 } .history em { font-style: normal; font-weight: 700; color: var(--link) }

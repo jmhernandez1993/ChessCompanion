@@ -166,5 +166,67 @@
     "title": "The influence of a \"hole\""
    }
   ]
+ },
+ {
+  "n": "games",
+  "title": "Illustrative games",
+  "sections": [
+   {
+    "n": 1,
+    "title": "Queen's gambit declined"
+   },
+   {
+    "n": 2,
+    "title": "Queen's gambit declined"
+   },
+   {
+    "n": 3,
+    "title": "Irregular defence"
+   },
+   {
+    "n": 4,
+    "title": "French defence"
+   },
+   {
+    "n": 5,
+    "title": "Ruy Lopez"
+   },
+   {
+    "n": 6,
+    "title": "French defence"
+   },
+   {
+    "n": 7,
+    "title": "Ruy Lopez"
+   },
+   {
+    "n": 8,
+    "title": "Centre game"
+   },
+   {
+    "n": 9,
+    "title": "Queen's gambit declined"
+   },
+   {
+    "n": 10,
+    "title": "Petroff defence"
+   },
+   {
+    "n": 11,
+    "title": "Ruy Lopez"
+   },
+   {
+    "n": 12,
+    "title": "French defence"
+   },
+   {
+    "n": 13,
+    "title": "Ruy Lopez"
+   },
+   {
+    "n": 14,
+    "title": "Queen's gambit declined"
+   }
+  ]
  }
 ]

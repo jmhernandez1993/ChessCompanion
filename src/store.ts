@@ -1,14 +1,21 @@
 import { useSyncExternalStore } from 'react'
 import type { Side } from './types'
+import type { Review } from './review/judge'
 
 export interface Day { ids: string[]; res: number[] }
-export interface Game { start: string; moves: string[]; level: number; me: Side; from?: string; resigned?: boolean }
+export interface Game { start: string; moves: string[]; level: number; me: Side; from?: string; resigned?: boolean; id?: number }
+/** A finished game, with the engine's look at it once that has been done. */
+export interface Past { id: number; day: string; game: Game; result: 'won' | 'lost' | 'drew'; how: string; review?: Review; acc?: number }
 export interface State {
   v: 1
   tab: 'today' | 'book' | 'play'
   lesson: string | null
   last: string | null
   lessons: Record<string, { step: number; done?: boolean }>
+  /** in long games: follow along instead of finding each move */
+  follow: boolean
+  past: Past[]
+  review: number | null
   rating: number
   seen: string[]
   days: Record<string, Day>
@@ -18,7 +25,7 @@ export interface State {
 }
 
 const KEY = 'chess-companion'
-const fresh: State = { v: 1, tab: 'today', lesson: null, last: null, lessons: {}, rating: 900, seen: [], days: {}, game: null, level: 3, coach: true }
+const fresh: State = { v: 1, tab: 'today', lesson: null, last: null, lessons: {}, follow: true, past: [], review: null, rating: 900, seen: [], days: {}, game: null, level: 3, coach: true }
 
 // The preview in chat hands its state to the next version of the page; elsewhere this is simply absent.
 interface Hot { data?: { state?: State }; snapshot?: (f: () => { state: State }) => void }
@@ -34,9 +41,17 @@ hot?.snapshot?.(() => ({ state }))
 
 export function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
   state = { ...state, ...(typeof patch === 'function' ? patch(state) : patch) }
-  try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* keep going without storage */ }
+  try { localStorage.setItem(KEY, JSON.stringify(state)) } catch {
+    try { localStorage.setItem(KEY, JSON.stringify({ ...state, past: state.past.slice(0, 5) })) } catch { /* keep going without storage */ }
+  }
   subs.forEach((f) => f())
 }
+/** Keeps the finished game, replacing an earlier ending of the same one. */
+export const keep = (p: Past) => set((s) => {
+  const old = s.past.find((x) => x.id === p.id)
+  if (old && old.how === p.how && old.game.moves.join() === p.game.moves.join()) return {} // already there, perhaps reviewed
+  return { past: [p, ...s.past.filter((x) => x.id !== p.id)].slice(0, 30) }
+})
 export const get = () => state
 export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, () => state)
 

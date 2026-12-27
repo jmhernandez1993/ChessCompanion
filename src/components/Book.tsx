@@ -8,14 +8,14 @@ export function Book({ lessons, chapters }: { lessons: Lesson[]; chapters: Chapt
   const cur = lessons.find((l) => l.id === s.last && !s.lessons[l.id]?.done) ?? lessons.find((l) => !s.lessons[l.id]?.done)
   return (
     <section className="page">
-      <header className="top"><h1>Chess Fundamentals</h1><p>José Raúl Capablanca, 1921. {n ? `${n} of ${lessons.length} lessons finished.` : `${lessons.length} lessons, in the book's order.`}</p></header>
+      <header className="top"><h1>Chess Fundamentals</h1><p>José Raúl Capablanca, 1921. {n ? `${n} of ${lessons.length} lessons finished.` : `${lessons.length} lessons, the whole book in order.`}</p></header>
       {cur && <button className="go" onClick={() => startLesson(cur.id)}><span>{s.lessons[cur.id]?.step ? 'Continue' : 'Start'}</span><b>{cur.title}</b></button>}
       {chapters.map((c) => {
         const mine = lessons.filter((l) => l.ch === c.n), d = mine.filter((l) => s.lessons[l.id]?.done).length
         return (
           <details key={c.n} open={cur?.ch === c.n}>
-            <summary><span>Chapter {c.n}</span><b>{c.title}</b><small>{d}/{mine.length}</small></summary>
-            {c.sections.map((x) => (
+            <summary><span>{c.n === 'games' ? 'Part II' : `Chapter ${c.n}`}</span><b>{c.title}</b><small>{d}/{mine.length}</small></summary>
+            {c.n === 'games' ? <div className="sec"><ul>{mine.map((l) => { const p = s.lessons[l.id]; return <li key={l.id}><button onClick={() => startLesson(l.id)}><i className={p?.done ? 'done' : p?.step ? 'part' : ''} aria-label={p?.done ? 'Finished' : p?.step ? 'Started' : 'New'} /><span>{l.title}<small>{l.game!.about}</small></span><small>{l.game!.where.match(/\d{4}/)?.[0]}</small></button></li> })}</ul></div> : c.sections.map((x) => (
               <div key={x.n} className="sec">
                 <h3>{x.n}. {x.title}</h3>
                 <ul>{mine.filter((l) => l.sec === x.n).map((l) => {

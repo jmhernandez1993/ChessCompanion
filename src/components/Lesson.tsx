@@ -15,8 +15,9 @@ function locate(l: L) {
 const words = (r: Run) => (typeof r === 'string' ? r : 'v' in r ? r.v : 'q' in r ? r.q : '')
 
 export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
-  const saved = useStore().lessons[lesson.id]
+  const store = useStore(), saved = store.lessons[lesson.id]
   const plies = lesson.line.length
+  const long = plies > 40, follow = long && store.follow // whole games can be read along instead of guessed
   const [step, setStep] = useState(() => (saved?.done ? 0 : Math.min(saved?.step ?? 0, plies)))
   const [peek, setPeek] = useState<{ fen: string; last: string | null; name: string } | null>(null)
   const [say, setSay] = useState<{ text: string; tone: 'bad' | 'good' | ''; at: number } | null>(null)
@@ -35,9 +36,22 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
     return out
   }, [lesson, plies])
 
+  // in a whole game the opening moves are shown until the first real comment
+  const open = useMemo(() => {
+    if (!long) return 0
+    for (let n = 1; n < plies; n++) {
+      const a = at[n], b = at[n + 1]
+      if (!a || !b) continue
+      let len = 0
+      for (let i = a[0]; i <= b[0]; i++) (lesson.body[i].r ?? []).forEach((r, k) => { if ((i > a[0] || k > a[1]) && (i < b[0] || k < b[1])) len += words(r).length })
+      if (len > 60) return Math.max(n, 6)
+    }
+    return 6
+  }, [long, plies, at, lesson])
+
   const done = step >= plies
   const turn = pos[step].fen.split(' ')[1] as Side
-  const mine = !done && turn === lesson.hero
+  const mine = !done && turn === lesson.hero && !follow && step >= open
   const stop = done ? null : at[step + 1]
 
   // How much text stands between the last move and the next one: a long note waits for "Continue".
@@ -53,7 +67,7 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
     return n
   }, [step, done, at, lesson])
   const silent = !done && !at[step + 1]
-  const auto = !done && !mine && step > 0 && between < 60
+  const auto = !done && !mine && !follow && step > 0 && between < 60 && step >= open
 
   const go = (to: number) => {
     setStep(to); setPeek(null); setMisses(0); setMarks([]); setBad(null)
@@ -113,7 +127,8 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
     <section className="lesson">
       <header className="bar">
         <button className="back" aria-label="Back to the book" onClick={() => set({ lesson: null, tab: 'book' })}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
-        <div><h1>{lesson.title}</h1><p>{lesson.ex ? `Example ${lesson.ex}${lesson.part ? `, part ${lesson.part}` : ''}` : `Section ${lesson.sec}`}</p></div>
+        <div><h1>{lesson.title}</h1><p>{lesson.game ? `Game ${lesson.game.n}, ${lesson.game.where}` : lesson.ex ? `Example ${lesson.ex}${lesson.part ? `, part ${lesson.part}` : ''}` : `Section ${lesson.sec}`}</p></div>
+        {long && !done && <button className="mode" onClick={() => { setSay(null); setPeek(null); set({ follow: !follow }) }}>{follow ? 'Find the moves' : 'Just follow'}</button>}
         {plies > 0 && <progress max={plies} value={step} aria-label="Lesson progress" />}
       </header>
       {lesson.board && (
@@ -122,14 +137,15 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
         </div>
       )}
       <div className="read" ref={scroller}>
+        {lesson.game && <p className="meta">White: {lesson.game.white}. Black: {lesson.game.black}. {lesson.game.opening}. {lesson.game.result === '1-0' ? 'White' : 'Black'} wins, and you see it from the winner's side.</p>}
         {shown.map(para)}
         {done && (
           <div className="end">
             <h2>{plies ? 'Lesson finished' : 'End of this section'}</h2>
-            {plies > 0 && <p>Go through it again, or try to win the starting position yourself.</p>}
+            {plies > 0 && <p>{lesson.game ? 'Go through it again and try to find the winner\'s moves yourself.' : 'Go through it again, or try to win the starting position yourself.'}</p>}
             <div className="row">
-              {plies > 0 && <button className="btn quiet" onClick={() => { setSay(null); go(0); scroller.current?.scrollTo({ top: 0 }) }}>Repeat it</button>}
-              {lesson.kings && <button className="btn quiet" onClick={() => set((s) => ({ lesson: null, tab: 'play', game: { start: lesson.start, moves: [], level: s.level, me: lesson.hero, from: lesson.title } }))}>Play this position</button>}
+              {plies > 0 && <button className="btn quiet" onClick={() => { setSay(null); if (long) set({ follow: false }); go(0); scroller.current?.scrollTo({ top: 0 }) }}>Repeat it</button>}
+              {lesson.kings && !lesson.start.startsWith('rnbqkbnr/pppppppp') && <button className="btn quiet" onClick={() => set((s) => ({ lesson: null, tab: 'play', game: { start: lesson.start, moves: [], level: s.level, me: lesson.hero, from: lesson.title, id: Date.now() } }))}>Play this position</button>}
             </div>
           </div>
         )}
@@ -139,6 +155,11 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
           <><p>{peek.name}. The lesson is waiting where you left it.</p><button className="btn" onClick={() => setPeek(null)}>Go back</button></>
         ) : done ? (
           <button className="btn" onClick={() => { go(plies); set({ lesson: next?.id ?? null, tab: 'book' }) }}>{next ? `Next: ${next.title}` : 'Back to the book'}</button>
+        ) : follow ? (
+          <>
+            <button className="btn quiet narrow" aria-label="Previous move" disabled={!step} onClick={() => go(step - 1)}>‹</button>
+            <button className="btn wide" onClick={() => go(step + 1)}>Next move</button>
+          </>
         ) : mine ? (
           <>
             <p className={say?.at === step ? say.tone : undefined} aria-live="polite">{say && say.at === step ? say.text : step ? `${who === 'White' ? 'Black' : 'White'} played ${lesson.line[step - 1]}. What does the book play now?` : `${who} to move. Find the book's move.`}</p>
@@ -146,7 +167,7 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
           </>
         ) : (
           <>
-            <p className={say?.tone} aria-live="polite">{say?.text ?? `${who} replies next.`}</p>
+            <p className={say?.tone} aria-live="polite">{say?.text ?? step < open ? 'The opening moves first.' : `${who} replies next.`}</p>
             <button className="btn" onClick={() => { setSay(null); go(step + 1) }} disabled={auto}>Continue</button>
           </>
         )}

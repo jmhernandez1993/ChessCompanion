@@ -2,9 +2,10 @@
 
 A phone-first chess trainer:
 
-- **Book**: Capablanca's *Chess Fundamentals* (1921) as 71 interactive lessons. You find the book's moves on the board, and every side line in the text can be tapped to see it.
+- **Book**: Capablanca's *Chess Fundamentals* (1921) complete: 71 interactive lessons and his 14 annotated games. You find the book's moves on the board, and every side line in the text can be tapped to see it.
 - **Puzzles**: five a day near your level, three of them leaning on planning and endings, plus unlimited practice.
 - **Play**: a computer opponent with six levels, hints, take-back and a warning before you lose material. Any lesson's starting position can be played out.
+- **Game review**: after each game, an accuracy score, a graph, every move judged and explained, your mistakes to try again, and planning notes that point to a lesson.
 
 It works offline once installed. Progress is saved on the device only.
 
