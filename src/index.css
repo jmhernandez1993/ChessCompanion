@@ -207,3 +207,8 @@ fieldset p { color: var(--soft); margin-top: 8px }
 .history li button { display: grid; grid-template-columns: 14px 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: start; min-height: 58px; padding: 8px 18px; border-bottom: 1px solid var(--line) }
 .history i { width: 14px; height: 14px; border: 2px solid var(--soft) } .history i.won { background: var(--gold); border-color: var(--gold) } .history i.drew { background: linear-gradient(135deg, var(--gold) 50%, transparent 0) }
 .history span { font-weight: 650 } .history small { display: block; font-weight: 400 } .history em { font-style: normal; font-weight: 700; color: var(--link) }
+
+.goal { padding: 12px 18px 0; font-weight: 550; line-height: 1.4 }
+.note { padding: 8px 18px 0; color: var(--soft); font-size: 14px; line-height: 1.4 }
+.again { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); font: 16px/1.4 Schibsted, sans-serif }
+.again .btn { flex: none }

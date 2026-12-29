@@ -1,0 +1,13 @@
+{
+  "1": { "goal": "win", "par": 10 }, "2": { "goal": "win", "par": 11 }, "3": { "goal": "win", "par": 14 }, "4": { "goal": "win", "par": 8 },
+  "5": { "goal": "draw", "skip": 1 }, "6": { "goal": "win" }, "7": { "goal": "win" }, "8": { "goal": "win" }, "9": { "goal": "win" }, "10": { "goal": "win" },
+  "11": { "goal": "win", "skip": 1 }, "12": { "goal": "win" }, "13": { "goal": "win" }, "14": { "goal": "win" }, "15": { "goal": "win" }, "16": { "goal": "win" },
+  "20": { "goal": "win", "skip": 2 }, "21": { "goal": "win", "skip": 1 },
+  "22": { "goal": "draw" }, "23": { "goal": "win", "skip": 1 }, "24": { "goal": "win" }, "25": { "goal": "win" }, "26": { "goal": "draw" }, "27": { "goal": "win" }, "28": { "goal": "draw" },
+  "29": { "goal": "win", "par": 5 }, "30": { "goal": "draw", "me": "b", "quiet": true }, "31": { "goal": "win", "skip": 1, "par": 6 },
+  "33": { "goal": "press", "me": "b" }, "34": { "goal": "press" }, "35": { "goal": "press" }, "36": { "goal": "press" }, "37": { "goal": "press" }, "38": { "goal": "press" },
+  "39": { "goal": "win" }, "40": { "goal": "win", "par": 8 }, "41": { "goal": "win" }, "42": { "goal": "win" },
+  "43": { "goal": "win" }, "44": { "goal": "win" }, "45": { "goal": "win" }, "46": { "goal": "win" }, "47": { "goal": "win", "skip": 8 }, "48": { "goal": "win", "skip": 8 }, "49": { "goal": "win" },
+  "50": { "goal": "win", "skip": 8 }, "51": { "goal": "win" }, "56": { "goal": "win", "skip": 12 }, "57": { "goal": "win", "skip": 40 }, "58": { "goal": "win", "skip": 6 },
+  "59": { "goal": "draw", "skip": 1 }, "59b": { "goal": "win", "skip": 1 }, "59c": { "goal": "win" }, "60": { "goal": "win", "skip": 21 }, "61": { "goal": "win", "skip": 16 }, "62": { "goal": "win", "skip": 16 }, "66": { "goal": "win" }
+}

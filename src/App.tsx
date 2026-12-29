@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import chapters from './data/chapters.json'
 import type { Chapter, Lesson, Puzzle } from './types'
 import { set, useStore } from './store'
+import { drill } from './practice'
 import { Book } from './components/Book'
 import { LessonView } from './components/Lesson'
 import { Play } from './components/Play'
@@ -22,6 +23,10 @@ export function App() {
   const [fail, setFail] = useState(false)
   const get = () => { setFail(false); Promise.all([load<Lesson[]>('lessons').then(setLessons), load<Puzzle[]>('puzzles').then(setPuzzles)]).catch(() => setFail(true)) }
   useEffect(get, [])
+
+  // lesson positions started before practice had its own strong opponent
+  const old = s.game?.from && !s.game.practice ? lessons?.find((l) => l.title === s.game!.from) : undefined
+  useEffect(() => { const d = drill(old?.id); if (old && d && !d.skip && !d.me) set((x) => (x.game ? { game: { ...x.game, practice: old.id, level: 6 } } : {})) }, [old])
 
   if (fail) return <main className="wait"><p>The lessons did not load. Check your connection.</p><button className="btn" onClick={get}>Try again</button></main>
   if (!lessons || !puzzles) return <main className="wait"><p>Setting up the board…</p></main>

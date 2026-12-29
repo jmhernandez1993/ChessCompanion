@@ -39,5 +39,5 @@ export const LEVELS = [
   { n: 3, note: 'Makes a mistake now and then', depth: 3, ms: 500, noise: 35, slip: 0.09 },
   { n: 4, note: 'Punishes loose pieces', depth: 4, ms: 800, noise: 18, slip: 0.03 },
   { n: 5, note: 'Solid, few gifts', depth: 6, ms: 1000, noise: 0, slip: 0 },
-  { n: 6, note: 'Everything it has', depth: 30, ms: 2200, noise: 0, slip: 0 },
+  { n: 6, note: 'Stockfish, stronger than any human', depth: 30, ms: 2200, noise: 0, slip: 0 },
 ]

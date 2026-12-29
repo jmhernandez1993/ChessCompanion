@@ -3,7 +3,9 @@ import type { Side } from './types'
 import type { Review } from './review/judge'
 
 export interface Day { ids: string[]; res: number[] }
-export interface Game { start: string; moves: string[]; level: number; me: Side; from?: string; resigned?: boolean; id?: number }
+export interface Game { start: string; moves: string[]; level: number; me: Side; from?: string; resigned?: boolean; agreed?: boolean; id?: number
+  /** the lesson this position is from, when it is practice against the strongest play */
+  practice?: string }
 /** A finished game, with the engine's look at it once that has been done. */
 export interface Past { id: number; day: string; game: Game; result: 'won' | 'lost' | 'drew'; how: string; review?: Review; acc?: number }
 export interface State {

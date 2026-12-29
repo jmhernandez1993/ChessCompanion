@@ -25,4 +25,5 @@ Open the site on the phone, then Share, Add to Home Screen. Every push to `main`
 - Text: José Raúl Capablanca, *Chess Fundamentals*, 1921, public domain. Notation converted, a few misprints corrected.
 - Puzzles: [Lichess open database](https://database.lichess.org/#puzzles), CC0.
 - Pieces: Cburnett and Rfc1394, Wikimedia Commons, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), via cm-chessboard.
+- Strongest opponent and game reviews: [Stockfish.js 19](https://github.com/nmrugg/stockfish.js), a build of [Stockfish](https://github.com/official-stockfish/Stockfish), [GPL-3.0](public/engine/LICENSE.txt). Included unmodified and run as a separate program.
 - Fonts: Newsreader and Schibsted Grotesk, OFL 1.1.

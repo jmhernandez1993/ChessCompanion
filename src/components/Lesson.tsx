@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import type { Lesson as L, Para, Run, Side } from '../types'
 import { get, set, useStore } from '../store'
+import { drill, invite, startPractice } from '../practice'
+import { warm } from '../engine/stockfish'
 import { Board } from './Board'
 
 interface Pos { fen: string; last: string | null }
@@ -49,7 +51,7 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
     return 6
   }, [long, plies, at, lesson])
 
-  const done = step >= plies
+  const done = step >= plies, known = !!saved?.done
   const turn = pos[step].fen.split(' ')[1] as Side
   const mine = !done && turn === lesson.hero && !follow && step >= open
   const stop = done ? null : at[step + 1]
@@ -74,6 +76,7 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
     set((s) => ({ last: lesson.id, lessons: { ...s.lessons, [lesson.id]: { step: to, done: s.lessons[lesson.id]?.done || to >= plies } } }))
   }
   useEffect(() => { set({ last: lesson.id }) }, [lesson.id])
+  useEffect(() => { if (done && drill(lesson.id)) warm() }, [done, lesson.id])
   useEffect(() => {
     if (!auto && !silent) return
     const t = setTimeout(() => go(step + 1), 650)
@@ -138,14 +141,15 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
       )}
       <div className="read" ref={scroller}>
         {lesson.game && <p className="meta">White: {lesson.game.white}. Black: {lesson.game.black}. {lesson.game.opening}. {lesson.game.result === '1-0' ? 'White' : 'Black'} wins, and you see it from the winner's side.</p>}
+        {!done && step === 0 && known && drill(lesson.id) && <div className="again"><p>You have finished this lesson.</p><button className="btn quiet" onClick={() => startPractice(lesson)}>Play this position</button></div>}
         {shown.map(para)}
         {done && (
           <div className="end">
             <h2>{plies ? 'Lesson finished' : 'End of this section'}</h2>
-            {plies > 0 && <p>{lesson.game ? 'Go through it again and try to find the winner\'s moves yourself.' : 'Go through it again, or try to win the starting position yourself.'}</p>}
+            {(plies > 0 || drill(lesson.id)) && <p>{lesson.game ? 'Go through it again and try to find the winner\'s moves yourself.' : invite(drill(lesson.id))}</p>}
             <div className="row">
               {plies > 0 && <button className="btn quiet" onClick={() => { setSay(null); if (long) set({ follow: false }); go(0); scroller.current?.scrollTo({ top: 0 }) }}>Repeat it</button>}
-              {lesson.kings && !lesson.start.startsWith('rnbqkbnr/pppppppp') && <button className="btn quiet" onClick={() => set((s) => ({ lesson: null, tab: 'play', game: { start: lesson.start, moves: [], level: s.level, me: lesson.hero, from: lesson.title, id: Date.now() } }))}>Play this position</button>}
+              {drill(lesson.id) && <button className="btn quiet" onClick={() => startPractice(lesson)}>Play this position</button>}
             </div>
           </div>
         )}

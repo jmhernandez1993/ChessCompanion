@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => ({
           { src: 'maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,json,woff2,webmanifest}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,json,woff2,webmanifest,wasm}'] },
     }),
   ],
 }))

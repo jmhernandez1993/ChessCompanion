@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import type { Lesson } from '../types'
 import { set, type Past } from '../store'
-import { ask, askAll } from '../engine/client'
+import { askAll } from '../engine/client'
+import { strong, strongAll } from '../engine/stockfish'
 import type { Reply } from '../engine/engine'
 import { accuracy, bookPositions, chance, isBad, judge, MARKS, parts, plans, type Judged, type Mark, type Review } from '../review/judge'
 import { Board } from './Board'
@@ -22,22 +23,37 @@ function Analyse({ past, book }: { past: Past; book: Set<string> }) {
     const { game } = past, g = new Chess(game.start), fens = [g.fen()]
     for (const m of game.moves) { g.move(parts(m)); fens.push(g.fen()) }
     const white = (i: number) => (fens[i].split(' ')[1] === 'w' ? 1 : -1)
-    const got: Reply[] = []
-    const ms = fens.length > 120 ? 180 : 260
-    const first = askAll(fens.map((fen) => ({ fen, depth: 30, ms, line: true })), (i, r) => { got[i] = r; if (live) setN((x) => x + 1) })
-    let second: { stop: () => void } | null = null
-    first.done.then(async () => {
-      if (!live) return
-      const rv: Review = { score: fens.map((_, i) => got[i].score * white(i)), line: got.map((r) => (r.line ?? []).join(' ')), second: {} }
-      const mine = judge(game.start, game.moves, rv, game.me, book).filter((j) => j.side === game.me && j.mark === 'best')
-      const s = askAll(mine.map((j) => ({ fen: j.before, depth: 8, ms: 90, skip: j.uci })), (k, r) => { if (r.move) rv.second[mine[k].ply - 1] = r.score * white(mine[k].ply - 1) })
-      second = s
-      await s.done
+    const finish = (rv: Review) => {
       if (!live) return
       const acc = accuracy(judge(game.start, game.moves, rv, game.me, book), game.me) ?? undefined
       set((x) => ({ past: x.past.map((p) => (p.id === past.id ? { ...p, review: rv, acc } : p)) }))
+    }
+    let stop = () => {}
+    const own = () => { // without Stockfish: the app's own engine
+      const got: Reply[] = [], ms = fens.length > 120 ? 180 : 260
+      setN(0)
+      const first = askAll(fens.map((fen) => ({ fen, depth: 30, ms, line: true })), (i, r) => { got[i] = r; if (live) setN((x) => x + 1) })
+      stop = first.stop
+      first.done.then(async () => {
+        if (!live) return
+        const rv: Review = { score: fens.map((_, i) => got[i].score * white(i)), line: got.map((r) => (r.line ?? []).join(' ')), second: {} }
+        const mine = judge(game.start, game.moves, rv, game.me, book).filter((j) => j.side === game.me && j.mark === 'best')
+        const s = askAll(mine.map((j) => ({ fen: j.before, depth: 8, ms: 90, skip: j.uci })), (k, r) => { if (r.move) rv.second[mine[k].ply - 1] = r.score * white(mine[k].ply - 1) })
+        stop = s.stop
+        await s.done
+        finish(rv)
+      })
+    }
+    const all = strongAll(fens, fens.length > 120 ? 120 : 180, () => { if (live) setN((x) => x + 1) })
+    stop = all.stop
+    all.done.then((v) => {
+      if (!live) return
+      if (!v) return own()
+      const second: Review['second'] = {}
+      v.forEach((x, i) => { if (x.second != null) second[i] = x.second * white(i) })
+      finish({ score: v.map((x, i) => x.score * white(i)), line: v.map((x) => x.line.join(' ')), second })
     })
-    return () => { live = false; first.stop(); second?.stop() }
+    return () => { live = false; stop() }
   }, [past.id]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="page">
@@ -78,7 +94,7 @@ function Retry({ list, onDone }: { list: Judged[]; onDone: () => void }) {
     if (u === j.best || g.isCheckmate()) { setOk({ fen, last: u.slice(0, 4) }); setSay({ t: `${r.san}. That is the strongest move.`, tone: 'good' }); return }
     if (u === j.uci) { setSay({ t: `${r.san} is what you played. Look for something else.`, tone: 'bad' }); return }
     setBusy(true)
-    const [a, b] = await Promise.all([ask({ fen, depth: 30, ms: 450 }), ask({ fen: j.before, depth: 30, ms: 450 })])
+    const [a, b] = await Promise.all([strong(fen, fen, [], 400), strong(j.before, j.before, [], 400)])
     setBusy(false)
     const lost = chance(b.score) - chance(-a.score)
     if (lost <= 0.05) { setOk({ fen, last: u.slice(0, 4) }); setSay({ t: `${r.san} works too. ${j.bestSan} was the computer's first choice.`, tone: 'good' }) }
@@ -124,7 +140,7 @@ function Walk({ past, js, lessons }: { past: Past & { review: Review }; js: Judg
     return (
       <main>
         <section className="page review">
-          <header className="bar plain"><Close /><div><h1>{headline(past)}</h1><p>{past.how}, level {game.level}</p></div></header>
+          <header className="bar plain"><Close /><div><h1>{headline(past)}</h1><p>{past.how}, {game.practice ? game.from : `level ${game.level}`}</p></div></header>
           <div className="acc"><div><b>{you ?? '–'}</b><span>Your accuracy</span></div><div><b>{it ?? '–'}</b><span>Computer</span></div></div>
           {graph}
           <div className="row pad"><button className="btn" onClick={() => go(1)}>Walk through it</button>{redo.length > 0 && <button className="btn quiet" onClick={() => setRetry(redo)}>Retry {redo.length === 1 ? 'your mistake' : `${redo.length} mistakes`}</button>}</div>
