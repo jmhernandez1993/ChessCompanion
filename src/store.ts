@@ -8,6 +8,8 @@ export interface Game { start: string; moves: string[]; level: number; me: Side;
   practice?: string }
 /** A finished game, with the engine's look at it once that has been done. */
 export interface Past { id: number; day: string; game: Game; result: 'won' | 'lost' | 'drew'; how: string; review?: Review; acc?: number }
+/** The free board opened from a lesson. `by` says who made each move: u for the person, c for the computer. */
+export interface Tryout { lesson: string; start: string; last: string | null; moves: string[]; by: string; n: number }
 export interface State {
   v: 1
   tab: 'today' | 'book' | 'play'
@@ -24,10 +26,13 @@ export interface State {
   game: Game | null
   level: number
   coach: boolean
+  tryout: Tryout | null
+  /** on the free board, the computer answers each move */
+  replies: boolean
 }
 
 const KEY = 'chess-companion'
-const fresh: State = { v: 1, tab: 'today', lesson: null, last: null, lessons: {}, follow: true, past: [], review: null, rating: 900, seen: [], days: {}, game: null, level: 3, coach: true }
+const fresh: State = { v: 1, tab: 'today', lesson: null, last: null, lessons: {}, follow: true, past: [], review: null, rating: 900, seen: [], days: {}, game: null, level: 3, coach: true, tryout: null, replies: false }
 
 // The preview in chat hands its state to the next version of the page; elsewhere this is simply absent.
 interface Hot { data?: { state?: State }; snapshot?: (f: () => { state: State }) => void }

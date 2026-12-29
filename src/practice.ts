@@ -10,13 +10,15 @@ import type { Verdict } from './engine/stockfish'
 export interface Drill { goal: 'win' | 'draw' | 'press'; skip?: number; me?: Side; par?: number; quiet?: boolean }
 export const drill = (id?: string): Drill | undefined => (data as Record<string, Drill>)[id ?? '']
 
-export function startPractice(l: Lesson) {
-  const d = drill(l.id)
-  if (!d) return
+export function practiceGame(l: Lesson, d: Drill): Game {
   const g = new Chess(l.start)
   l.line.slice(0, d.skip ?? 0).forEach((m) => g.move(m))
   const start = g.fen().replace(/ \d+ \d+$/, ' 0 1')
-  set({ lesson: null, tab: 'play', review: null, game: { start, moves: [], level: 6, me: d.me ?? l.hero, from: l.title, practice: l.id, id: Date.now() } })
+  return { start, moves: [], level: 6, me: d.me ?? l.hero, from: l.title, practice: l.id, id: Date.now() }
+}
+export function startPractice(l: Lesson) {
+  const d = drill(l.id)
+  if (d) set({ lesson: null, tryout: null, tab: 'play', review: null, game: practiceGame(l, d) })
 }
 
 export const goalText = (d: Drill) => (d.goal === 'win' ? (d.par ? `Goal: checkmate. Capablanca's line takes ${d.par} moves.` : 'Goal: win against the best defence.')

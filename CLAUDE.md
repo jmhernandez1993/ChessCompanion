@@ -20,6 +20,8 @@ The owner tests in chat on a phone. After a change: `npm run build:preview`, the
 - `src/engine/`: own engine (alpha-beta, runs in a worker); levels are in `client.ts`
 - `public/engine/`: Stockfish.js 19 lite (GPL-3.0, unmodified), run as a separate worker by `src/engine/stockfish.ts`. It plays lesson practice and level 6 and does the game reviews; the own engine steps in when it cannot load
 - `src/practice.ts`, `src/data/practice.json`: "Play this position". Always against the strongest play, never at the saved level. Each lesson has a goal (win, draw or press), and `skip` starts it where the lesson's idea is on the board
+- `src/components/Explore.tsx`: "Explore" in a lesson. A free board from the position on screen, for both sides or with the computer replying. `src/data/handovers.json` lists the passages where the book tells the reader to work something out ("Work it out on the board"), and the position each one means
+- `src/update.ts`: the installed app looks for a new version whenever it comes back on screen. The version is shown at the end of the Book tab
 - `src/review/judge.ts`: verdict and explanation for each move, accuracy, planning notes tied to lessons
 - `src/store.ts`: everything saved on the device
 - `src/themes.ts`: what each puzzle idea teaches, strategic ones first

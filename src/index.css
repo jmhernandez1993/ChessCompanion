@@ -212,3 +212,26 @@ fieldset p { color: var(--soft); margin-top: 8px }
 .note { padding: 8px 18px 0; color: var(--soft); font-size: 14px; line-height: 1.4 }
 .again { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); font: 16px/1.4 Schibsted, sans-serif }
 .again .btn { flex: none }
+.version { margin-top: 18px; display: grid; justify-items: start; gap: 10px }
+.update { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(8px + env(safe-area-inset-top)) 18px 8px; background: var(--ink); color: var(--paper); font-weight: 600 }
+
+/* the free board in a lesson */
+.explore { flex: none; width: 58px; min-height: 48px; margin-inline-start: -6px; display: grid; justify-items: center; align-content: center; gap: 1px; font-size: 13px; font-weight: 650; color: var(--link) }
+.explore svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.800; stroke-linecap: round; stroke-linejoin: round }
+.explore:disabled { opacity: .4 }
+.try { border-bottom: 1px solid var(--line); padding: 8px 0 9px }
+.try .line { display: flex; gap: 6px; align-items: center; overflow-x: auto; min-height: 38px; padding: 0 14px; scrollbar-width: none }
+.try .line p { padding: 0 4px; font-weight: 600; font-size: 15px }
+.try .mv { flex: none; min-height: 36px; padding: 4px 8px; margin: 0 }
+.try .how { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: start; padding: 2px 18px 0; font-size: 15px; line-height: 1.35 }
+.try .how p { min-height: 2.7em; align-self: center; display: flex; align-items: center }
+.try .check { font-size: 14px; font-weight: 600; gap: 8px }
+.trying .act { gap: 8px }
+.trying .act .btn { padding-inline: 10px } .trying .act .narrow { width: 50px; padding: 0 }
+.turn-in { display: block; margin-top: 12px; font: 700 16px/1.3 Schibsted, sans-serif }
+@media (min-width: 900px) and (min-height: 560px) {
+  .lesson.trying { grid-template-rows: auto auto 1fr auto } .lesson.trying .stage { grid-row: 2 / 5 } .try { grid-column: 2 }
+}
+.ours { display: block; margin-top: 8px; font: 15px/1.45 Schibsted, sans-serif; color: var(--soft) }
+.ours:empty { display: none }
+.trying .turn-in { display: none }

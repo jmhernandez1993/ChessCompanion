@@ -19,5 +19,11 @@ for (const l of lessons) {
   if (!l.title) errs.push(`${l.id}: no title`)
 }
 for (const [id, fen, mv] of puzzles) { const g = new Chess(fen); for (const m of mv.split(' ')) g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }); if (mv.split(' ').length % 2) errs.push(`${id}: odd length`) }
+// "Work it out on the board" must open a position that the passage itself talks about
+for (const [id, h] of Object.entries(JSON.parse(readFileSync('src/data/handovers.json', 'utf8')))) {
+  const l = lessons.find((x) => x.id === id), p = l?.body[h.at]
+  if (!p?.r?.some((r) => typeof r === 'string' && /student|reader/.test(r))) errs.push(`${id}: paragraph ${h.at} does not hand over to the reader`)
+  else if (h.fen ? !l.body.some((q) => q.r?.some((r) => r.v && r.f + ' 0 1' === h.fen && r.a === h.last)) : !(h.ply <= l.line.length)) errs.push(`${id}: the hand-over position is not in the text`)
+}
 console.log(`${lessons.length} lessons, ${main} main moves, ${side} side-line moves, ${puzzles.length} puzzles`)
 if (errs.length) { console.log(errs.join('\n')); process.exit(1) }

@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import type { Lesson as L, Para, Run, Side } from '../types'
 import { get, set, useStore } from '../store'
 import { drill, invite, startPractice } from '../practice'
 import { warm } from '../engine/stockfish'
+import handovers from '../data/handovers.json'
 import { Board } from './Board'
+import { ExploreBar, ExploreFoot, openTry, playable, useExplore } from './Explore'
 
 interface Pos { fen: string; last: string | null }
 
@@ -14,6 +16,8 @@ function locate(l: L) {
   l.body.forEach((p, i) => p.r?.forEach((r, j) => { if (typeof r !== 'string' && 'm' in r) at[r.m] = [i, j] }))
   return at
 }
+/** Places where the book tells the reader to work a position out, and which position that is. */
+const handover = (id: string) => (handovers as Record<string, { at: number; ply?: number; fen?: string; last?: string; note?: string }>)[id]
 const words = (r: Run) => (typeof r === 'string' ? r : 'v' in r ? r.v : 'q' in r ? r.q : '')
 
 export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
@@ -71,14 +75,24 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
   const silent = !done && !at[step + 1]
   const auto = !done && !mine && !follow && step > 0 && between < 60 && step >= open
 
+  const x = useExplore(store.tryout?.lesson === lesson.id ? store.tryout : null), free = !!x
+  const tall = useRef(0), moved = useRef<number | null>(null)
+  useLayoutEffect(() => { // the end of the text stays in view when the free board's rows appear, and goes back afterwards
+    const sc = scroller.current
+    if (!sc) return
+    if (free) { moved.current ??= tall.current ? tall.current - sc.clientHeight : 0; sc.scrollTop += moved.current } else { sc.scrollTop -= moved.current ?? 0; moved.current = null }
+    tall.current = sc.clientHeight
+  }, [free])
+  const look = (p: Pos, title: string) => { if (free && playable(p.fen)) openTry(lesson.id, p.fen, p.last); else if (!free) setPeek({ ...p, name: title }) }
+
   const go = (to: number) => {
     setStep(to); setPeek(null); setMisses(0); setMarks([]); setBad(null)
-    set((s) => ({ last: lesson.id, lessons: { ...s.lessons, [lesson.id]: { step: to, done: s.lessons[lesson.id]?.done || to >= plies } } }))
+    set((s) => ({ tryout: null, last: lesson.id, lessons: { ...s.lessons, [lesson.id]: { step: to, done: s.lessons[lesson.id]?.done || to >= plies } } }))
   }
   useEffect(() => { set({ last: lesson.id }) }, [lesson.id])
   useEffect(() => { if (done && drill(lesson.id)) warm() }, [done, lesson.id])
   useEffect(() => {
-    if (!auto && !silent) return
+    if ((!auto && !silent) || free) return
     const t = setTimeout(() => go(step + 1), 650)
     return () => clearTimeout(t)
   })
@@ -100,7 +114,9 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
     setSay({ at: step, tone: 'bad', text: g.isCheckmate() ? `${r.san} is mate too. The book gets there another way.` : known ? `${r.san} comes up in the text as a side line. Look for the main move.` : n >= 2 ? `Not ${r.san}. The piece to move is marked.` : `${r.san} is legal, but Capablanca plays something else.` })
   }
 
-  const view = peek ?? pos[step]
+  const view: Pos = peek ?? pos[step], hand = handover(lesson.id)
+  const dead = useMemo(() => !lesson.board || !playable(view.fen), [lesson, view.fen])
+  const lit = x ? store.tryout!.start : view.fen // the move in the text that the board shows
   let em = false
   const text = (s: string, key: string) => s.split('_').map((x, i) => { if (i) em = !em; return x && (em ? <em key={key + i}>{x}</em> : <span key={key + i}>{x}</span>) })
   const para = (p: Para, i: number) => {
@@ -114,11 +130,12 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
           if (typeof r === 'string') return text(r, k)
           if ('q' in r) return <button key={k} className="sq" onClick={() => setMarks((m) => (m[0] === r.q ? [] : [r.q]))}>{r.q}</button>
           if ('m' in r) {
-            const on = r.m === step && !peek
-            return <button key={k} className={`mv${on ? ' on' : ''}`} onClick={() => setPeek(r.m === step ? null : { ...pos[r.m], name: 'Earlier position' })}>{r.n && <i>{r.n}</i>}{lesson.line[r.m - 1]}{r.k}</button>
+            const on = free ? lit === pos[r.m].fen : r.m === step && !peek
+            return <button key={k} className={`mv${on ? ' on' : ''}`} onClick={() => (r.m === step && !free ? setPeek(null) : look(pos[r.m], 'Earlier position'))}>{r.n && <i>{r.n}</i>}{lesson.line[r.m - 1]}{r.k}</button>
           }
-          return <button key={k} className={`mv side${peek?.fen === r.f + ' 0 1' ? ' on' : ''}`} onClick={() => setPeek({ fen: r.f + ' 0 1', last: r.a, name: 'Side line' })}>{r.n && <i>{r.n}</i>}{r.v}{r.k}</button>
+          return <button key={k} className={`mv side${(free || peek) && lit === r.f + ' 0 1' ? ' on' : ''}`} onClick={() => look({ fen: r.f + ' 0 1', last: r.a }, 'Side line')}>{r.n && <i>{r.n}</i>}{r.v}{r.k}</button>
         })}
+        {hand?.at === i && cut === Infinity && (hand.ply ?? 0) <= step && <><span className="ours">{hand.note}</span><button className="btn quiet turn-in" onClick={() => { moved.current = 0; if (hand.fen) openTry(lesson.id, hand.fen, hand.last ?? null); else openTry(lesson.id, pos[hand.ply!].fen, pos[hand.ply!].last) }}>Work it out on the board</button></>}
         {cut !== Infinity && <span ref={here} className="gap">{mine ? 'your move' : '…'}</span>}
       </p>
     )
@@ -127,18 +144,20 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
   const who = turn === 'w' ? 'White' : 'Black'
 
   return (
-    <section className="lesson">
+    <section className={`lesson${free ? ' trying' : ''}`}>
       <header className="bar">
-        <button className="back" aria-label="Back to the book" onClick={() => set({ lesson: null, tab: 'book' })}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <button className="back" aria-label="Back to the book" onClick={() => set({ lesson: null, tryout: null, tab: 'book' })}><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></button>
         <div><h1>{lesson.title}</h1><p>{lesson.game ? `Game ${lesson.game.n}, ${lesson.game.where}` : lesson.ex ? `Example ${lesson.ex}${lesson.part ? `, part ${lesson.part}` : ''}` : `Section ${lesson.sec}`}</p></div>
-        {long && !done && <button className="mode" onClick={() => { setSay(null); setPeek(null); set({ follow: !follow }) }}>{follow ? 'Find the moves' : 'Just follow'}</button>}
+        {long && !done && !free && <button className="mode" onClick={() => { setSay(null); setPeek(null); set({ follow: !follow }) }}>{follow ? 'Find the moves' : 'Just follow'}</button>}
         {plies > 0 && <progress max={plies} value={step} aria-label="Lesson progress" />}
       </header>
       {lesson.board && (
         <div className="stage">
-          <Board fen={view.fen} last={view.last} side={lesson.hero} can={mine && !peek ? lesson.hero : null} marks={marks} bad={bad} onMove={onMove} />
+          {x ? <Board fen={x.fen} last={x.last} side={lesson.hero} can={x.can} marks={marks} arrow={x.arrow} onMove={x.move} />
+            : <Board fen={view.fen} last={view.last} side={lesson.hero} can={mine && !peek ? lesson.hero : null} marks={marks} bad={bad} onMove={onMove} />}
         </div>
       )}
+      {x && <ExploreBar x={x} />}
       <div className="read" ref={scroller}>
         {lesson.game && <p className="meta">White: {lesson.game.white}. Black: {lesson.game.black}. {lesson.game.opening}. {lesson.game.result === '1-0' ? 'White' : 'Black'} wins, and you see it from the winner's side.</p>}
         {!done && step === 0 && known && drill(lesson.id) && <div className="again"><p>You have finished this lesson.</p><button className="btn quiet" onClick={() => startPractice(lesson)}>Play this position</button></div>}
@@ -155,10 +174,11 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
         )}
       </div>
       <footer className="act">
-        {peek ? (
+        {!free && !dead && <button className="explore" disabled={auto || silent} onClick={() => { setMarks([]); openTry(lesson.id, view.fen, view.last) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3L9 6m3-3l3 3M12 21l-3-3m3 3l3-3M3 12l3-3m-3 3l3 3M21 12l-3-3m3 3l-3 3" /></svg>Explore</button>}
+        {x ? <ExploreFoot x={x} /> : peek ? (
           <><p>{peek.name}. The lesson is waiting where you left it.</p><button className="btn" onClick={() => setPeek(null)}>Go back</button></>
         ) : done ? (
-          <button className="btn" onClick={() => { go(plies); set({ lesson: next?.id ?? null, tab: 'book' }) }}>{next ? `Next: ${next.title}` : 'Back to the book'}</button>
+          <button className="btn wide" onClick={() => { go(plies); set({ lesson: next?.id ?? null, tab: 'book' }) }}>{next ? `Next: ${next.title}` : 'Back to the book'}</button>
         ) : follow ? (
           <>
             <button className="btn quiet narrow" aria-label="Previous move" disabled={!step} onClick={() => go(step - 1)}>‹</button>
@@ -179,5 +199,5 @@ export function LessonView({ lesson, next }: { lesson: L; next: L | null }) {
     </section>
   )
 }
-export const startLesson = (id: string) => set({ lesson: id, tab: 'book', last: id })
+export const startLesson = (id: string) => set({ lesson: id, tryout: null, tab: 'book', last: id })
 export const lessonStep = (id: string) => get().lessons[id]

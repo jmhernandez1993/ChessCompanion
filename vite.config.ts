@@ -15,6 +15,7 @@ const icons: Plugin = {
 // `npm run build` makes the installable app; `npm run build:preview` makes one page to try in chat.
 export default defineConfig(({ mode }) => ({
   base: './',
+  define: { __BUILT__: JSON.stringify(new Date().toISOString()) },
   build: mode === 'preview' ? { outDir: 'dist-preview', assetsInlineLimit: 1e8, minify: false } : {},
   worker: { format: 'es' as const },
   plugins: mode === 'preview' ? [react(), viteSingleFile({ removeViteModuleLoader: true })] : [
