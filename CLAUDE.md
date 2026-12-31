@@ -35,4 +35,4 @@ All of it is converted: Part I (71 lessons) and Part II (14 annotated games, ids
 
 ## Look
 
-Two inks, wine and marigold. Dark squares are hatched like the 1921 diagrams. Schibsted Grotesk is the app speaking, Newsreader is Capablanca.
+A wooden set: walnut and maple squares with a light grain (`scripts/make-board.py` draws `src/assets/board.webp`), ivory and charcoal pieces, brass for whatever needs attention. a1 and h8 are dark squares. Schibsted Grotesk is the app speaking, Newsreader is Capablanca.

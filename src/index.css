@@ -2,13 +2,13 @@
 @font-face { font-family: Newsreader; src: url(./fonts/newsreader-latin-wght-normal.woff2) format('woff2'); font-weight: 200 800; font-display: swap }
 @font-face { font-family: Newsreader; src: url(./fonts/newsreader-latin-wght-italic.woff2) format('woff2'); font-weight: 200 800; font-style: italic; font-display: swap }
 
-/* Two inks, like a printed chess book: wine and marigold. The app speaks in Schibsted, Capablanca in Newsreader. */
+/* A wooden set: walnut and maple squares, brass for whatever needs attention. The app speaks in Schibsted, Capablanca in Newsreader. */
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#fff, #1c0b13); --ink: light-dark(#2b0f1a, #f7e8ea); --soft: light-dark(#7a5562, #c39aa6);
-  --field: light-dark(#6e1f3a, #5b1830); --tint: light-dark(#f8e9ea, #321521); --line: light-dark(#e6cdd1, #4d2636);
-  --link: light-dark(#8a2647, #f3a9bb); --gold: #f5b62f; --good: light-dark(#1c7355, #6fd0ac); --bad: light-dark(#b3311d, #ff9a83);
-  --light: #f7e9e6; --dark: #cf98a3; --hatch: #a65b70;
+  --paper: light-dark(#fff, #16100c); --ink: light-dark(#2a1d14, #f3eadf); --soft: light-dark(#725f4f, #b9a591);
+  --field: light-dark(#4b3527, #33241a); --tint: light-dark(#f4ece2, #2b2018); --line: light-dark(#dfd2c3, #46362a);
+  --link: light-dark(#87551f, #e6bd86); --gold: #e0ab3a; --good: light-dark(#1f7050, #7ccca4); --bad: light-dark(#b3311d, #ff9a83);
+  --light: #bea788; --dark: #795c46; --pale: #ecdfcd;
   --nav: calc(58px + env(safe-area-inset-bottom));
 }
 :root[data-theme=light] { color-scheme: light }
@@ -36,7 +36,7 @@ nav button[aria-current] svg { fill: var(--gold); stroke: var(--link) }
 .page { max-width: 620px; margin: 0 auto; padding-bottom: 28px }
 .top { background: var(--field); color: #fff; padding: calc(18px + env(safe-area-inset-top)) 18px 20px }
 .top h1 { font-size: 30px; line-height: 1.08; font-weight: 750; letter-spacing: -.02em }
-.top p { margin-top: 5px; color: #f6d9df }
+.top p { margin-top: 5px; color: #e4d3bf }
 .top.slim { padding-block: calc(12px + env(safe-area-inset-top)) 13px }
 .top.slim h1 { font-size: 22px }
 .dots { display: flex; gap: 8px; margin-top: 14px }
@@ -45,7 +45,7 @@ nav button[aria-current] svg { fill: var(--gold); stroke: var(--link) }
 .dots .no { background: #fff }
 .dots .now { background: #ffffff40; box-shadow: inset 0 -3px #fff }
 
-.btn { min-height: 46px; padding: 9px 20px; background: var(--gold); color: #2b0f1a; font-weight: 700; border-radius: 4px; text-align: center }
+.btn { min-height: 46px; padding: 9px 20px; background: var(--gold); color: #2a1d14; font-weight: 700; border-radius: 4px; text-align: center }
 .btn.quiet { background: var(--tint); color: var(--ink) }
 .btn:active { transform: translateY(1px) }
 .btn:disabled { opacity: .45; cursor: default }
@@ -64,25 +64,26 @@ nav button[aria-current] svg { fill: var(--gold); stroke: var(--link) }
 .read .meta { font: 15px/1.45 Schibsted, sans-serif; color: var(--soft); margin-bottom: 14px }
 .sec button span small { display: block; font: 14px/1.35 Schibsted, sans-serif }
 
-/* the board: dark squares are hatched, as in the 1921 diagrams */
+/* the board: the picture is made by scripts/make-board.py; the flat squares show until it loads. a1 and h8 are dark. */
 .stage { position: relative; background: var(--field); display: grid; justify-items: center }
 .board { position: relative; width: min(100vw, 620px, 58vh); width: min(100vw, 620px, 58dvh); aspect-ratio: 1; user-select: none; -webkit-user-select: none; touch-action: pan-y; overflow: hidden; container-type: inline-size }
 .board.live { touch-action: none }
-.squares { position: absolute; inset: 0; background: conic-gradient(var(--light) 25%, transparent 0 50%, var(--light) 0 75%, transparent 0) 0 0 / 25% 25%, repeating-linear-gradient(135deg, var(--hatch) 0 1px, var(--dark) 1px 4.500px) }
+.squares { position: absolute; inset: 0; background: url(./assets/board.webp) 0 0 / 100% 100%, conic-gradient(var(--dark) 25%, var(--light) 0 50%, var(--dark) 0 75%, var(--light) 0) 0 0 / 25% 25% }
 .board > i, .man { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; pointer-events: none }
 .man { transition: transform .19s ease-out; z-index: 2 }
 .man.held { transition: none; z-index: 5 }
-.last { background: #f5b62f8c }
-.mark { box-shadow: inset 0 0 0 4px #1c7355; z-index: 1 }
-.bad { background: #b3311d99 }
-.pick { background: #f5b62f }
-.cursor { box-shadow: inset 0 0 0 4px #2b0f1a; z-index: 3 }
-.dot::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: #6e1f3acc }
-.take { box-shadow: inset 0 0 0 4px #6e1f3acc; border-radius: 50%; z-index: 3 }
-.co b, .co em { position: absolute; font: 700 clamp(10px, 2.700cqw, 13px)/1 Schibsted, sans-serif; color: #6e1f3a; pointer-events: none; z-index: 1 }
+.last { background: #cf9c1c8c }
+.mark { box-shadow: inset 0 0 0 4px #7fe0ae, inset 0 0 0 5px #1c120b80; z-index: 1 }
+.bad { background: #cf2f18a6 }
+.pick { background: #e0ab3ae6 }
+.cursor { box-shadow: inset 0 0 0 4px #2a1d14; z-index: 3 }
+.dot::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: #1c120bb3 }
+.take { box-shadow: inset 0 0 0 4px #1c120bb3; border-radius: 50%; z-index: 3 }
+.co b, .co em { position: absolute; font: 700 clamp(10px, 2.700cqw, 13px)/1 Schibsted, sans-serif; color: #5f4533; pointer-events: none; z-index: 1 }
+.co:nth-of-type(odd) b, .co:nth-of-type(even) em { color: #d9c5a8 }
 .co b { bottom: 2px; width: 12.5%; text-align: end; padding-inline-end: 3px }
 .co em { inset-inline-start: 2px; margin-top: 2px }
-.promo { position: absolute; inset: 0; z-index: 9; background: #2b0f1ad9; color: #fff; display: grid; grid-template-columns: repeat(4, 18%); place-content: center; gap: 10px }
+.promo { position: absolute; inset: 0; z-index: 9; background: #20150ee0; color: #fff; display: grid; grid-template-columns: repeat(4, 18%); place-content: center; gap: 10px }
 .promo p { grid-column: 1 / -1; text-align: center; font-weight: 700 }
 .promo button { background: var(--light); border-radius: 4px }
 .board.mini { width: min(230px, 62vw); margin: 4px 0; touch-action: auto }
@@ -116,7 +117,7 @@ summary small { grid-area: 1 / 2 / 3; align-self: center; font-variant-numeric: 
 .back { width: 44px; height: 44px; display: grid; place-content: center }
 .back svg { width: 24px; fill: none; stroke: #fff; stroke-width: 2.200; stroke-linecap: round; stroke-linejoin: round }
 .bar h1 { font-size: 18px; line-height: 1.2; font-weight: 700 }
-.bar p { font-size: 13px; color: #f6d9df }
+.bar p { font-size: 13px; color: #e4d3bf }
 .bar progress { position: absolute; inset: auto 0 0; width: 100%; height: 3px; appearance: none; border: 0; background: #ffffff30; z-index: 1 }
 progress::-webkit-progress-bar { background: #ffffff30 }
 progress::-webkit-progress-value { background: var(--gold); transition: width .3s }
@@ -129,7 +130,7 @@ progress::-moz-progress-bar { background: var(--gold) }
 .mv { font: 700 16px/1.3 Schibsted, sans-serif; padding: 2px 4px; margin: 0 -1px; border-radius: 3px; white-space: nowrap }
 .mv i { font-style: normal; font-weight: 500; color: var(--soft); margin-inline-end: 3px }
 .mv.side { font-weight: 550; color: var(--link) }
-.mv.on { background: var(--gold); color: #2b0f1a }
+.mv.on { background: var(--gold); color: #2a1d14 }
 .mv.on i { color: inherit }
 .moves .mv { margin-inline-end: 8px }
 .sq { font: 600 16px/1.3 Schibsted, sans-serif; border-bottom: 2px dotted var(--soft) }
@@ -149,7 +150,7 @@ fieldset p { color: var(--soft); margin-top: 8px }
 .seg button { flex: 1; min-height: 46px; background: var(--tint); font-weight: 650; border-radius: 4px }
 .seg [aria-pressed=true] { background: var(--field); color: #fff }
 .check { display: flex; gap: 12px; align-items: center; min-height: 44px }
-.check input { width: 22px; height: 22px; accent-color: #6e1f3a; flex: none }
+.check input { width: 22px; height: 22px; accent-color: #87551f; flex: none }
 .score { padding: 12px 18px; white-space: nowrap; overflow-x: auto; font-weight: 600; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--line) }
 .score i { font-style: normal; color: var(--soft); font-weight: 500; margin-inline: 6px 3px }
 .warn { padding: 16px 18px; display: grid; gap: 12px; font-size: 17px }
@@ -165,32 +166,32 @@ fieldset p { color: var(--soft); margin-top: 8px }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
 
 /* arrows and verdicts on the board */
-.arrow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; opacity: .88 }
-.arrow line { stroke: #1c7355; stroke-width: .2; stroke-linecap: round }
-.arrow polygon { fill: #1c7355 }
+.arrow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; opacity: .92; filter: drop-shadow(0 0 1px #1c120b) }
+.arrow line { stroke: #7fe0ae; stroke-width: .2; stroke-linecap: round }
+.arrow polygon { fill: #7fe0ae }
 .board .pin { z-index: 6 }
 .pin b { position: absolute; top: -8%; inset-inline-end: -8%; min-width: 52%; height: 52%; padding: 0 3px; display: grid; place-content: center; border-radius: 99px; color: #fff; font: 800 clamp(11px, 3.400cqw, 17px)/1 Schibsted, sans-serif; border: 2px solid #fff }
-.gd { background: #1c7355 } .bk { background: #8a2647 } .sl { background: #f5b62f } .bd { background: #c2391f }
-.pin .sl { color: #2b0f1a }
+.gd { background: #1c7355 } .bk { background: #87551f } .sl { background: #e0ab3a } .bd { background: #c2391f }
+.pin .sl { color: #2a1d14 }
 
 /* game review */
 .bar.plain { padding-bottom: 12px }
 .acc { display: grid; grid-template-columns: 1fr 1fr; background: var(--field); color: #fff; padding: 4px 18px 16px }
 .acc b { display: block; font-size: 52px; line-height: 1; font-weight: 750; letter-spacing: -.03em; font-variant-numeric: tabular-nums }
 .acc div + div b { opacity: .62 }
-.acc span { font-size: 14px; color: #f6d9df }
-.graph { position: relative; background: #4a1226; flex: none }
+.acc span { font-size: 14px; color: #e4d3bf }
+.graph { position: relative; background: #21160f; flex: none }
 .graph svg { display: block; width: 100%; height: 84px; touch-action: none; cursor: pointer }
 .walk .graph svg { height: 46px }
-.graph polygon { fill: var(--light) }
-.graph line { stroke: #a65b70; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 3 3 }
+.graph polygon { fill: var(--pale) }
+.graph line { stroke: #8d715a; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 3 3 }
 .graph .here { stroke: var(--gold); stroke-width: 3; stroke-dasharray: none }
 .graph i { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; border: 2px solid #fff; pointer-events: none }
 .review h2, .history h2 { font-size: 19px; padding: 26px 18px 4px }
 .turn button { display: grid; gap: 6px; justify-items: start; width: 100%; text-align: start; padding: 12px 18px; border-bottom: 1px solid var(--line) }
 .turn em { font-style: normal; font-weight: 650; color: var(--link) }
 .chip { display: inline-block; padding: 2px 8px; border-radius: 3px; color: #fff; font-weight: 700 }
-.chip.sl { color: #2b0f1a }
+.chip.sl { color: #2a1d14 }
 .count { width: calc(100% - 36px); margin: 6px 18px 0; border-collapse: collapse; font-size: 16px }
 .count th { text-align: start; font-weight: 550; padding: 7px 0 } .count thead th { color: var(--soft); font-size: 14px }
 .count td, .count thead th + th { text-align: end; font-variant-numeric: tabular-nums; width: 84px }

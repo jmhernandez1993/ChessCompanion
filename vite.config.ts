@@ -24,14 +24,14 @@ export default defineConfig(({ mode }) => ({
       registerType: 'autoUpdate',
       manifest: {
         name: 'Chess Companion', short_name: 'Chess', description: "Capablanca's lessons, daily puzzles and a computer opponent.",
-        start_url: '.', scope: '.', display: 'standalone', orientation: 'portrait', background_color: '#6e1f3a', theme_color: '#6e1f3a',
+        start_url: '.', scope: '.', display: 'standalone', orientation: 'portrait', background_color: '#4b3527', theme_color: '#4b3527',
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,json,woff2,webmanifest,wasm}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,json,woff2,webmanifest,wasm,webp}'] },
     }),
   ],
 }))
