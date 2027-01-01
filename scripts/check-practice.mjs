@@ -13,10 +13,10 @@ let buf = '', hear = () => {}
 p.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { hear(buf.slice(0, i).trim()); buf = buf.slice(i + 1) } })
 const say = (s) => p.stdin.write(s + '\n'), until = (t) => new Promise((ok) => { hear = (l) => l.startsWith(t) && ok(l) })
 say('uci'); await until('uciok'); say('setoption name UCI_ShowWDL value true'); say('isready'); await until('readyok')
-const odds = (fen) => new Promise((ok) => {
+const odds = (fen, ms = 500) => new Promise((ok) => {
   let w = null
   hear = (l) => { const m = l.match(/ wdl (\d+) (\d+) (\d+)/); if (m) w = m.slice(1).map(Number); if (l.startsWith('bestmove')) ok(w) }
-  say(`position fen ${fen}`); say('go movetime 500')
+  say(`position fen ${fen}`); say(`go movetime ${ms}`)
 })
 let bad = 0
 for (const [id, d] of Object.entries(drills)) {
@@ -27,9 +27,14 @@ for (const [id, d] of Object.entries(drills)) {
   if (g.isGameOver()) { no('is already over'); continue }
   if (g.turn() !== (d.me ?? l.hero) && !d.me) { no('starts on the other side\'s move'); continue }
   if (d.quiet) continue
-  let [w, , x] = await odds(g.fen())
-  if (g.turn() !== (d.me ?? l.hero)) [w, x] = [x, w]
-  if (d.goal === 'win' ? w < 800 : d.goal === 'draw' ? w > 100 || x > 100 : x > 100) no(`goal is "${d.goal}" but the odds are ${w} to ${x}`)
+  const wrong = async (ms) => {
+    let [w, , x] = await odds(g.fen(), ms)
+    if (g.turn() !== (d.me ?? l.hero)) [w, x] = [x, w]
+    return (d.goal === 'win' ? w < 800 : d.goal === 'draw' ? w > 100 || x > 100 : x > 100) && `goal is "${d.goal}" but the odds are ${w} to ${x}`
+  }
+  // on a slow machine half a second can miss a long win, so a doubt gets a proper look before it counts
+  const why = (await wrong(500)) && (await wrong(10000))
+  if (why) no(why)
 }
 console.log(`${Object.keys(drills).length} practice positions, ${bad} with a problem`)
 p.kill()
